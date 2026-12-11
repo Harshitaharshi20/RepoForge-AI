@@ -26,15 +26,16 @@ All persisted JSON artifacts are backed by Pydantic v2 models with deterministic
 
 ---
 
-## 2. Engine 02 Contracts (`PROPOSED`)
+## 2. Engine 02 Contracts (`IMPLEMENTED`, `VERIFIED`)
 
-Defined in [02_DEMAND_MINING.md](engines/02_DEMAND_MINING.md); not yet implemented in Python:
+Defined in [repoforge/demand/models.py](../repoforge/demand/models.py) and [02_DEMAND_MINING.md](engines/02_DEMAND_MINING.md):
 
 | Artifact | Engine Marker | Deterministic Across Replay? | Key Contract Guarantees |
 | --- | --- | --- | --- |
-| `artifacts/demand/github_snapshot.json` | `repoforge-demand-snapshot-v1` | Snapshot payload is immutable once saved | Separates `retrieved_at` from canonical `issues`; binds `snapshot_fingerprint` to `owner`, `repo`, and canonical raw records |
-| `artifacts/demand/candidates.json` | `repoforge-demand-v1` | **Yes** (no `retrieved_at` inside candidate records) | Stable `candidate_id`, `IssueProvenance`, `DemandClassification`, `DuplicateLink`s, `DemandScoreBreakdown`, `novelty_status="pending"`, `feasibility_status="pending"` |
-| `artifacts/demand/rejected.json` | `repoforge-demand-v1` | **Yes** | Preserves non-feature/ambiguous/duplicate records with explicit `rejection_reason` |
+| `artifacts/demand/github_snapshot.json` | `repoforge-demand-snapshot-v1` | Snapshot payload is immutable once saved | Separates `retrieved_at` from canonical `raw_issues`; binds `snapshot_fingerprint` to `owner`, `repo`, and canonical raw records; records `collection_mode`, `search_total_count`, `search_incomplete_results` |
+| `artifacts/demand/candidates.json` | `repoforge-demand-v1` (`schema_version = "2.1.0"`) | **Yes** (no `retrieved_at` inside candidate records) | `ClassifierMetadata`, `disposition="accepted"`, stable `candidate_id`, `IssueProvenance`, `DemandClassification` (`LabelAnalysis`), `DuplicateLink`s, `DemandScoreBreakdown`, `novelty_status="pending"`, `feasibility_status="pending"` |
+| `artifacts/demand/review_required.json` | `repoforge-demand-v1` (`schema_version = "2.1.0"`) | **Yes** | `ClassifierMetadata`, `disposition="review_required"` with `disposition_reason`, `disposition_evidence`, `DemandScoreBreakdown`, `novelty_status="pending"`, `feasibility_status="pending"` for borderline/conflicted/triage items |
+| `artifacts/demand/rejected.json` | `repoforge-demand-v1` (`schema_version = "2.1.0"`) | **Yes** | `ClassifierMetadata`, `disposition="rejected"`, preserves non-feature/ambiguous/duplicate records with explicit `rejection_reason` and `disposition_evidence`; `accepted + review_required + rejected == total_issues_processed` |
 | `reports/demand_report.md` | `# Developer Demand Mining Report v1` | **Yes** | Summarizes counts, scores, duplicate links, and disclaimers |
 
 ---

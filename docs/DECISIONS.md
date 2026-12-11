@@ -21,7 +21,8 @@ This document indexes all Architecture Decision Records (ADRs) under `docs/adr/`
 
 | ID | Title | Status | Link |
 | --- | --- | --- | --- |
-| ADR-0007 | Real Developer Demand Mining via GitHub REST API | `PROPOSED` | [ADR-0007](adr/ADR-0007-real-developer-demand-mining.md) |
-| ADR-0008 | GitHub Snapshot Caching and Offline Replay | `PROPOSED` | [ADR-0008](adr/ADR-0008-github-snapshot-caching-and-offline-replay.md) |
+| ADR-0007 | Real Developer Demand Mining via GitHub REST API | `IMPLEMENTED`, `VERIFIED` (Issues API live + offline; Search API live `state=open` + offline verified) | [ADR-0007](adr/ADR-0007-real-developer-demand-mining.md) |
+| ADR-0008 | GitHub Snapshot Caching and Offline Replay | `IMPLEMENTED`, `VERIFIED` | [ADR-0008](adr/ADR-0008-github-snapshot-caching-and-offline-replay.md) |
 | ADR-0009 | Isolated Reference Implementations | `PROPOSED` | [ADR-0009](adr/ADR-0009-isolated-reference-implementations.md) |
 | ADR-0010 | Human-Controlled Git Operations | `PROPOSED` | [ADR-0010](adr/ADR-0010-human-controlled-git-operations.md) |
+| ADR-0011 | Adaptive Multi-Signal Classification and Three-Way Disposition Routing | `IMPLEMENTED`, `VERIFIED` | [ADR-0011](adr/ADR-0011-adaptive-classification-and-three-way-routing.md) |

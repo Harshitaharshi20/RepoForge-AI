@@ -10,7 +10,7 @@ import tempfile
 from repoforge.intel.models import RepoIndex
 
 
-def _atomic_write_text(dest: Path, content: str) -> Path:
+def atomic_write_text(dest: Path, content: str) -> Path:
     """Write UTF-8 text atomically via a same-directory temp file and os.replace."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp_path: Path | None = None
@@ -45,7 +45,7 @@ def _atomic_write_text(dest: Path, content: str) -> Path:
 def write_repo_index_json(index: RepoIndex, output_path: Path) -> Path:
     """Serialize RepoIndex deterministically and atomically to JSON."""
     payload = index.model_dump_json(indent=2) + "\n"
-    return _atomic_write_text(output_path, payload)
+    return atomic_write_text(output_path, payload)
 
 
 def render_markdown_report(index: RepoIndex) -> str:
@@ -215,4 +215,4 @@ def render_markdown_report(index: RepoIndex) -> str:
 def write_markdown_report(index: RepoIndex, report_path: Path) -> Path:
     """Render and write Markdown report deterministically and atomically."""
     content = render_markdown_report(index)
-    return _atomic_write_text(report_path, content)
+    return atomic_write_text(report_path, content)

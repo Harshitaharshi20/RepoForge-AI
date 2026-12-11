@@ -10,7 +10,7 @@ Implemented in [output_guard.py](../repoforge/intel/output_guard.py), [git_inspe
 
 1. **Output Destination Protection**:
    - Pre-analysis validation rejects destinations inside `repo_root` or workspace `target/`.
-   - Protects `reports/baseline.txt`, `baseline.txt`, `.gitignore`, `AGENTS.md`, `README.md`, `pyproject.toml`, `repoforge/`, `tests/`, `.git/`, and `.venv/`.
+   - Protects `reports/baseline.txt`, `baseline.txt`, `.gitignore`, `AGENTS.md`, `README.md`, `CHANGELOG.md`, `pyproject.toml`, `repoforge/`, `tests/`, `docs/`, `.git/`, and `.venv/`.
    - Rejects destination symlinks/junctions and traversal through symlinks/junctions into workspace/target roots.
    - Restricts outputs to `artifacts/` and `reports/` unless `--allow-custom-output-dir` is explicitly supplied.
    - Rejects identical output destinations and prevents overwriting unrelated existing files (only recognized RepoForge artifacts may be regenerated).
@@ -27,13 +27,13 @@ Implemented in [output_guard.py](../repoforge/intel/output_guard.py), [git_inspe
 
 ---
 
-## 2. Planned Phase 2 Security Controls (`PROPOSED`)
+## 2. Implemented Phase 2 & Phase 2.1 Security Controls (`IMPLEMENTED`, `VERIFIED`)
 
-Specified in [02_DEMAND_MINING.md](engines/02_DEMAND_MINING.md):
-- **Untrusted External Data**: GitHub issue titles, bodies, labels, and comments are treated strictly as inert data—never executed, evaluated, or interpreted as agent instructions.
-- **Credential Protection**: `GITHUB_TOKEN` (when present) is sent solely to approved GitHub API hosts, never persisted to snapshots/logs/exceptions, and scrubbed on error paths.
-- **Host & Redirect Validation**: Pagination `Link` URLs and HTTP redirects are validated before forwarding credentials so tokens are never sent to unapproved hosts.
-- **Extended Protected Paths**: Phase 2 output protection will be extended to cover `docs/` and `CHANGELOG.md`.
+Implemented in [repoforge/demand/github_client.py](../repoforge/demand/github_client.py), [repoforge/demand/models.py](../repoforge/demand/models.py), [repoforge/demand/reporter.py](../repoforge/demand/reporter.py), and [repoforge/intel/output_guard.py](../repoforge/intel/output_guard.py):
+- **Untrusted External Data**: GitHub issue titles, bodies, and labels are stripped of control characters, escaped in Markdown tables, and treated strictly as inert data—never executed, evaluated, or interpreted as agent instructions.
+- **Credential Protection**: `GITHUB_TOKEN` (when present) is sent solely to approved GitHub API hosts (`api.github.com`), never persisted to snapshots/logs/exceptions, and scrubbed via `redact_secret` on error paths.
+- **Host, Redirect & Search Query Validation**: Pagination `Link` URLs (`validate_github_api_url`) and HTTP redirects (`_SafeGitHubRedirectHandler`) reject unapproved hosts/schemes and strip `Authorization` headers on host changes. In `--collection-mode search`, `validate_search_query` parses `/search/issues` `q=` tokens to enforce exact `is:issue` and `repo:{owner}/{repo}` binding (preventing substring spoofing, multiple/conflicting `repo:`/`is:`/`state:` qualifiers, and malformed query parameters) across initial and paginated requests.
+- **Protected Paths & Input Snapshot Integrity**: `output_guard.py` protects `docs/`, `CHANGELOG.md`, `review_required.json`, and any `--from-snapshot` file (`protected_input_paths`), preventing replay outputs from overwriting input snapshots and enforcing distinct destinations across all configured outputs.
 
 ---
 

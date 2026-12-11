@@ -15,15 +15,25 @@
 
 ---
 
-## Phase 2: Developer Demand Mining Engine v1 (`PROPOSED`)
+## Phase 2: Developer Demand Mining Engine v1 (`IMPLEMENTED`, `VERIFIED`)
 
-- **Target Deliverable**: `python -m repoforge discover`
+- **Deliverable**: `repoforge.demand` + `python -m repoforge discover`
 - **Scope**:
   - Git remote owner/repo resolution (`pallets/click`)
-  - GitHub REST API collection with pagination, PR exclusion, rate-limit/timeout handling, and `GITHUB_TOKEN` redaction
-  - Raw snapshot preservation and offline replay
-  - Deterministic 7-category classification, duplicate linking, and transparent scoring
-  - Mocked unit tests + offline replay integration before live GitHub collection
+  - GitHub REST API collection with pagination, max-page/max-issue limits, redirect/host validation, PR exclusion, rate-limit/timeout/`IncompleteRead` handling, and `GITHUB_TOKEN` redaction
+  - Raw snapshot preservation and deterministic offline replay (`--from-snapshot`)
+  - Bounded live `pallets/click` snapshot (`72` non-PR issues, `428` PRs excluded) preserved under `artifacts/demand/`
+
+---
+
+## Phase 2.1: Adaptive Demand Discovery Hardening (`IMPLEMENTED`, `VERIFIED`)
+
+- **Scope**:
+  - Multi-signal classifier `2.1.0` separating intent from 3-way disposition (`accepted`, `review_required`, `rejected`) without statistical-probability claims or Click hardcoding
+  - Repository-aware label analysis (`intent`, `component`, `rejection`, `triage`, `unknown`)
+  - Dedicated `review_required.json` manifest and input-snapshot overwrite guards
+  - Additive Search API collection mode (`--collection-mode [issues|search]`) with strict query validation and 1,000-result cap tracking (mocked offline suite + bounded live `pallets/click` `state=open` run `76` issues / `3` accepted / `15` review_required + byte-identical offline replay verified)
+  - Offline comparative evaluation on preserved `pallets/click` `state=all` snapshot (`4` accepted, `2` review_required, `66` rejected, byte-identical replay verified)
 
 ---
 

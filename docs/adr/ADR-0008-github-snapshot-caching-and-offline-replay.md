@@ -1,6 +1,6 @@
 # ADR-0008: GitHub Snapshot Caching and Offline Replay
 
-- **Status**: `PROPOSED`
+- **Status**: `IMPLEMENTED`, `VERIFIED` (live snapshot capture and byte-identical offline replay verified across Phase 2 & 2.1)
 
 ## Context
 Live GitHub REST API responses change continuously over time (timestamps, new comments, issue state changes) and are subject to rate limits. Downstream task generation and automated testing require deterministic, reproducible candidate extraction.

@@ -7,10 +7,10 @@ RepoForge AI transforms real developer feature requests into repository-grounded
 
 ---
 
-## Current Status (Checkpoint `4c02a88`)
+## Current Status
 
 - **Engine 01 — Repository Intelligence v1**: `IMPLEMENTED`, `VERIFIED`
-- **Engine 02 — Developer Demand Mining v1**: `PROPOSED` (specification in [docs/engines/02_DEMAND_MINING.md](docs/engines/02_DEMAND_MINING.md))
+- **Engine 02 — Developer Demand Mining v1 (Phase 2 & 2.1)**: `IMPLEMENTED`, `VERIFIED` (Issues API & Search API bounded live `pallets/click` runs, adaptive classifier `2.1.0`, 3-way routing with `review_required.json`, and byte-identical offline replay verified — specification in [docs/engines/02_DEMAND_MINING.md](docs/engines/02_DEMAND_MINING.md))
 - **Engines 03–09 — Novelty, Task Gen, Isolation, Tests, Verification, Harbor**: `PLANNED`
 
 See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and [docs/INDEX.md](docs/INDEX.md) for the full documentation hub.
@@ -51,11 +51,14 @@ python -m venv .venv
 
 Options: `--repo`, `--out` (default `artifacts/repo_index.json`), `--report` (default `reports/repo_intel_v1.md`), `--expected-head`, `--strict-syntax`, `--allow-custom-output-dir`. See [docs/USAGE.md](docs/USAGE.md).
 
-### `discover` (`PROPOSED` — Planned for Phase 2)
+### `discover` (`IMPLEMENTED`, `VERIFIED`)
 
 ```powershell
-# PLANNED — NOT YET IMPLEMENTED
-.\.venv\Scripts\python.exe -m repoforge discover --repo target/click
+# Live bounded GitHub REST API collection
+.\.venv\Scripts\python.exe -m repoforge discover --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 --state all --max-issues 200 --max-pages 5
+
+# Offline replay from a saved snapshot
+.\.venv\Scripts\python.exe -m repoforge discover --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 --from-snapshot artifacts/demand/github_snapshot.json
 ```
 
 ---

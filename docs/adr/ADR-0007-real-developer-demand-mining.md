@@ -1,6 +1,6 @@
 # ADR-0007: Real Developer Demand Mining via GitHub REST API
 
-- **Status**: `PROPOSED`
+- **Status**: `IMPLEMENTED`, `VERIFIED` (Issues API and Search API bounded live runs + offline replay verified)
 
 ## Context
 Hackathon Track 1 requires genuine, non-bug-fix developer feature challenges grounded in a real open-source project (`pallets/click`) with verifiable provenance rather than synthetic LLM-invented prompts.

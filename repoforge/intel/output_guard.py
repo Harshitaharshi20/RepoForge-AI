@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
 from typing import Literal
+from typing import Sequence
 
 from repoforge.intel.errors import UnsafeOutputPathError
 
@@ -15,6 +17,7 @@ _PROTECTED_FILES = (
     ".gitignore",
     "AGENTS.md",
     "README.md",
+    "CHANGELOG.md",
     "pyproject.toml",
 )
 
@@ -22,6 +25,7 @@ _PROTECTED_DIRS = (
     "target",
     "repoforge",
     "tests",
+    "docs",
     ".git",
     ".venv",
 )
@@ -33,6 +37,17 @@ _APPROVED_OUTPUT_DIRS = (
 
 _JSON_ENGINE_MARKER = "repoforge-intel-v1"
 _MARKDOWN_REPORT_PREFIX = "# Repository Intelligence Report v1"
+
+
+@dataclass(frozen=True)
+class OutputDestinationSpec:
+    """Validation specification for a generated output file."""
+
+    path: Path
+    label: str
+    kind: Literal["json", "markdown"]
+    expected_engines: tuple[str, ...] = (_JSON_ENGINE_MARKER,)
+    expected_md_prefixes: tuple[str, ...] = (_MARKDOWN_REPORT_PREFIX,)
 
 
 def is_reparse_or_symlink(path: Path) -> bool:
@@ -126,15 +141,19 @@ def _is_within(path: Path, directory: Path) -> bool:
 
 
 def _is_existing_repoforge_artifact(
-    dest: Path, kind: Literal["json", "markdown"]
+    dest: Path,
+    kind: Literal["json", "markdown"],
+    *,
+    expected_engines: tuple[str, ...] = (_JSON_ENGINE_MARKER,),
+    expected_md_prefixes: tuple[str, ...] = (_MARKDOWN_REPORT_PREFIX,),
 ) -> bool:
-    """Return True if an existing file is a recognized RepoForge v1 output."""
+    """Return True if an existing file is a recognized RepoForge output."""
     try:
         if kind == "json":
             data = json.loads(dest.read_text(encoding="utf-8"))
-            return isinstance(data, dict) and data.get("engine") == _JSON_ENGINE_MARKER
-        text = dest.read_text(encoding="utf-8")
-        return text.lstrip().startswith(_MARKDOWN_REPORT_PREFIX)
+            return isinstance(data, dict) and data.get("engine") in expected_engines
+        text = dest.read_text(encoding="utf-8").lstrip()
+        return any(text.startswith(prefix) for prefix in expected_md_prefixes)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
         return False
 
@@ -146,28 +165,31 @@ def validate_single_output_path(
     repo_root: Path,
     workspace_root: Path,
     allow_custom_output_dir: bool = False,
+    label: str | None = None,
+    expected_engines: tuple[str, ...] = (_JSON_ENGINE_MARKER,),
+    expected_md_prefixes: tuple[str, ...] = (_MARKDOWN_REPORT_PREFIX,),
 ) -> Path:
     """Validate an output path against target, protected, and overwrite rules."""
-    label = "JSON index" if kind == "json" else "Markdown report"
+    resolved_label = label or ("JSON index" if kind == "json" else "Markdown report")
     resolved_workspace = workspace_root.resolve()
     resolved_repo = repo_root.resolve()
     resolved_dest = _check_no_link_escape(
-        raw_path, label, resolved_workspace, resolved_repo
+        raw_path, resolved_label, resolved_workspace, resolved_repo
     )
 
     # 1. Reject inside target repository.
     if _is_within(resolved_dest, resolved_repo):
         raise UnsafeOutputPathError(
-            f"Refusing {label} path '{raw_path}': resolved path '{resolved_dest}' "
+            f"Refusing {resolved_label} path '{raw_path}': resolved path '{resolved_dest}' "
             f"is inside target repository '{resolved_repo}'."
         )
 
-    # 2. Reject protected directories inside workspace (including target/).
+    # 2. Reject protected directories inside workspace (including target/ and docs/).
     for dir_name in _PROTECTED_DIRS:
         protected_dir = (resolved_workspace / dir_name).resolve()
         if _is_within(resolved_dest, protected_dir):
             raise UnsafeOutputPathError(
-                f"Refusing {label} path '{raw_path}': '{resolved_dest}' lies inside "
+                f"Refusing {resolved_label} path '{raw_path}': '{resolved_dest}' lies inside "
                 f"protected workspace directory '{dir_name}/'."
             )
 
@@ -176,7 +198,7 @@ def validate_single_output_path(
         protected_file = (resolved_workspace / rel_file).resolve()
         if resolved_dest == protected_file:
             raise UnsafeOutputPathError(
-                f"Refusing {label} path '{raw_path}': '{rel_file}' is a protected workspace file."
+                f"Refusing {resolved_label} path '{raw_path}': '{rel_file}' is a protected workspace file."
             )
 
     # 4. Restrict to approved output directories by default.
@@ -186,7 +208,7 @@ def validate_single_output_path(
         ]
         if not any(_is_within(resolved_dest, root) for root in approved):
             raise UnsafeOutputPathError(
-                f"Refusing {label} path '{raw_path}': output must reside inside "
+                f"Refusing {resolved_label} path '{raw_path}': output must reside inside "
                 "approved workspace directories ('artifacts/' or 'reports/'), "
                 "or pass --allow-custom-output-dir."
             )
@@ -195,15 +217,65 @@ def validate_single_output_path(
     if resolved_dest.exists():
         if resolved_dest.is_dir():
             raise UnsafeOutputPathError(
-                f"Refusing {label} path '{raw_path}': destination is an existing directory."
+                f"Refusing {resolved_label} path '{raw_path}': destination is an existing directory."
             )
-        if not _is_existing_repoforge_artifact(resolved_dest, kind):
+        if not _is_existing_repoforge_artifact(
+            resolved_dest,
+            kind,
+            expected_engines=expected_engines,
+            expected_md_prefixes=expected_md_prefixes,
+        ):
             raise UnsafeOutputPathError(
                 f"Refusing to overwrite unrelated existing file '{resolved_dest}'; "
-                "only existing RepoForge v1 outputs may be regenerated in place."
+                "only existing RepoForge outputs may be regenerated in place."
             )
 
     return resolved_dest
+
+
+def validate_output_path_set(
+    specs: Sequence[OutputDestinationSpec],
+    *,
+    repo_root: Path,
+    workspace_root: Path | None = None,
+    allow_custom_output_dir: bool = False,
+    protected_input_paths: Sequence[Path] = (),
+) -> list[Path]:
+    """Validate a set of output destinations, distinctness, and input-file protection."""
+    ws = (workspace_root or Path.cwd()).resolve()
+    resolved_inputs = {
+        resolve_path_safely(Path(inp), base_dir=ws): Path(inp)
+        for inp in protected_input_paths
+    }
+    resolved_paths: list[Path] = []
+    seen: dict[Path, str] = {}
+
+    for spec in specs:
+        candidate_resolved = resolve_path_safely(spec.path, base_dir=ws)
+        if candidate_resolved in resolved_inputs:
+            raise UnsafeOutputPathError(
+                f"Refusing {spec.label} path '{spec.path}': cannot overwrite input "
+                f"file '{resolved_inputs[candidate_resolved]}'."
+            )
+        resolved = validate_single_output_path(
+            spec.path,
+            kind=spec.kind,
+            repo_root=repo_root,
+            workspace_root=ws,
+            allow_custom_output_dir=allow_custom_output_dir,
+            label=spec.label,
+            expected_engines=spec.expected_engines,
+            expected_md_prefixes=spec.expected_md_prefixes,
+        )
+        if resolved in seen:
+            raise UnsafeOutputPathError(
+                f"Refusing identical output destinations for {seen[resolved]} and "
+                f"{spec.label}: '{resolved}'."
+            )
+        seen[resolved] = spec.label
+        resolved_paths.append(resolved)
+
+    return resolved_paths
 
 
 def validate_output_destinations(

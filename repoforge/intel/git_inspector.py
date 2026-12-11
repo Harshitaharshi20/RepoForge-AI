@@ -268,6 +268,20 @@ def normalize_expected_head(expected_head: str | None) -> str | None:
     return normalized
 
 
+def get_remote_url(
+    repo_root: Path,
+    remote_name: str = "origin",
+    *,
+    timeout: float = _DEFAULT_GIT_TIMEOUT,
+) -> str:
+    """Return the configured URL for a Git remote using read-only Git inspection."""
+    resolved_root = validate_repo_directory(repo_root, timeout=timeout)
+    raw = _run_git(
+        resolved_root, ["remote", "get-url", remote_name], timeout=timeout
+    )
+    return raw.decode("utf-8", errors="replace").strip()
+
+
 def validate_repo_directory(
     repo_root: Path,
     *,

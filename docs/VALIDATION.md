@@ -11,24 +11,39 @@
 
 ---
 
-## 2. RepoForge Engine v1 Verification (`VERIFIED`)
+## 2. RepoForge Automated & Live Integration Verification (`VERIFIED`)
 
-At checkpoint `4c02a88`:
 - **Automated Test Suite** (`.\.venv\Scripts\python.exe -m pytest -rs`):
-  - **25 automated tests passed**
-  - **1 Windows OS symlink test skipped** due to Windows privilege constraints (`WinError 1314`, covered deterministically by mocked OS-symlink and Git `120000` symlink tests).
-  - *(Note: Under restricted sandbox shells where `mklink /J` also returns `Access is denied`, `test_reject_output_via_junction_or_symlink` skips with an explicit reason while `test_reject_output_via_mocked_junction_or_symlink` executes and passes.)*
-- **CLI Run Against `target/click`** (`python -m repoforge analyze --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`):
+  - **44 automated tests passed** (Phase 1 `intel` + safety hardening + Phase 2 & 2.1 `demand` mocked Issues/Search API, adaptive classification, 3-way routing, replay, and input/output guard tests)
+  - **2 Windows privilege/sandbox tests skipped** (`test_reject_output_via_junction_or_symlink` due to `Access is denied` on `mklink /J` in sandbox, and `test_os_symlink_and_broken_symlink_handled_safely` due to `WinError 1314`; both paths are exercised deterministically via mocked and Git `120000` tests)
+- **Engine 01 CLI Run Against `target/click`** (`python -m repoforge analyze --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`):
   - Exit code `0`, `integrity.verified == true`
   - `179` tracked files SHA-256 verified before and after report generation
   - `17` source modules (`12,706` lines), `684` indexed symbols, `179` internal import edges
   - `59` test-directory `.py` files (`43` pytest, `12` typing checks, `1` conftest, `3` helpers), `568` indexed test cases
   - `165` heuristic test mappings (`is_runtime_coverage: false`), `0` parsing errors
   - Target `target/click` working tree clean and unchanged
+- **Engine 02 Phase 2 Live Snapshot & Preserved Evidence (`pallets/click`)**:
+  - Live unauthenticated command (`--state all --max-issues 200 --max-pages 5`): `5` pages fetched (`500` raw items), `428` pull requests excluded, `72` non-PR issues collected (`snapshot_fingerprint`: `4117b39e1c77d85bf5ec2a115a2361475009c1a69679454657b5d2768de93705`, file SHA-256: `7F249440933935FC5C53D48B927B61EF1956C827C568C8433C2C121A8298D57A`).
+  - Phase 2 classifier breakdown: `31` `ambiguous`, `29` `bug_fix`, `9` `documentation`, `3` `maintenance` (`0` accepted feature candidates; `72` preserved in `artifacts/demand/rejected.json`).
+  - Offline replay verified byte-identical SHA-256 digests across `github_snapshot.json`, `candidates.json`, `rejected.json`, and `reports/demand_report.md`.
+- **Engine 02 Phase 2.1 Offline Comparative Evaluation & Replay (`pallets/click`, `artifacts/demand_v2_1/`)**:
+  - Offline replay against preserved `artifacts/demand/github_snapshot.json` (`classifier_version`: `2.1.0`, `deterministic-multi-signal-v2.1`, threshold `0.60`):
+    - Intent distribution: `feature_request: 1`, `enhancement: 3`, `bug_fix: 30`, `documentation: 6`, `maintenance: 11`, `ambiguous: 21` (`0` bug reports promoted).
+    - 3-way disposition distribution: `accepted: 4` (`#3882`, `#3788`, `#3628`, `#3888`), `review_required: 2` (`#3822`, `#3497`), `rejected: 66`.
+    - Two consecutive offline replay runs produced byte-identical SHA-256 hashes for `candidates.json` (`F7EA091A...`), `review_required.json` (`731FAFB6...`), `rejected.json` (`69F1990D...`), and `reports/demand_report_v2_1.md` (`161FFBB3...`), while leaving all preserved Phase 2 artifacts and `reports/baseline.txt` unchanged.
+- **Engine 02 Phase 2.1 Bounded Live Search API Run & Offline Replay (`pallets/click`, `artifacts/demand_search_open/`)**:
+  - Live unauthenticated command (`--collection-mode search --state open --max-issues 200 --max-pages 5`): query `repo:pallets/click is:issue is:open`, `1` page fetched, `search_total_count=76`, `search_incomplete_results=false`, `76` raw items / `76` unique open issues collected, `0` PRs (`snapshot_fingerprint`: `464ad4b12521b7a8f42267f7790f665a5fac9b6b515b1b05d871ef4859732c53`).
+  - Intent breakdown: `enhancement: 11`, `feature_request: 1`, `bug_fix: 14`, `documentation: 9`, `maintenance: 3`, `ambiguous: 38`.
+  - 3-way disposition breakdown: `accepted: 3` (`#2771`, `#742`, `#3022`), `review_required: 15`, `rejected: 58`.
+  - Offline sandbox replay (`--from-snapshot artifacts/demand_search_open/github_snapshot.json`) succeeded without network access and produced byte-identical SHA-256 digests across `github_snapshot.json` (`56F40FCB...`), `candidates.json` (`D8FC81D9...`), `review_required.json` (`D6409266...`), `rejected.json` (`F1DDB59F...`), and `reports/demand_search_open.md` (`9512B22B...`).
+- **Mocked Search API Contract Tests**: Verified offline for multi-page pagination, `is:issue` query binding, conflicting qualifiers, 1,000-result cap, and rate limits.
 
 ---
 
 ## 3. Unverified Items (`NOT_VERIFIED`)
 
+- **Live Search API multi-page / `>1,000`-result cap behavior**: Live `pallets/click` `state=open` returned `76` total issues in `1` page (`per_page=100`); multi-page live Search pagination and `1,000`-result cap cutoff were verified via mocks only (`NOT_VERIFIED` live).
+- **Measured ground-truth classification accuracy**: Precision/recall against a human-annotated benchmark dataset is `NOT_VERIFIED` (heuristic confidence scores are not calibrated probabilities).
 - **Fresh PEP 517 package build/install**: `pip install -e ".[dev]"` / wheel build in a clean environment is `NOT_VERIFIED` because `setuptools` is not installed in the offline workspace `.venv`.
-- **Phase 2–9 validations**: Not yet implemented or executed (`PROPOSED` / `PLANNED`).
+- **Phase 3–9 validations**: Not yet implemented or executed (`PLANNED`).
