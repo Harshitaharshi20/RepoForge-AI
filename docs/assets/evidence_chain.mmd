@@ -1,0 +1,16 @@
+flowchart TD
+    D["Real Developer Issue<br/>(URL, Labels, Timestamps, Snapshot SHA-256)<br/>[PROPOSED: Engine 02]"]
+    R["Repository Grounding<br/>(HEAD cf19179e, Modules, Symbols, Heuristic Tests)<br/>[IMPLEMENTED: Engine 01]"]
+    N["Novelty & Feasibility Decision<br/>(Absent on Click 8.5.1 Baseline)<br/>[PLANNED: Engine 03]"]
+    T["Task Specification<br/>(Non-Bug-Fix Feature Prompt & Criteria)<br/>[PLANNED: Engine 04]"]
+    P["Isolated Reference Patch<br/>(Scoped Diff Outside target/)<br/>[PLANNED: Engines 05-06]"]
+    V["Verification Proof<br/>(Fail-Before, Pass-After, Regression, Mutation)<br/>[PLANNED: Engines 07-08]"]
+    H["Harbor-Compatible Task Bundle<br/>[PLANNED: Engine 09]"]
+
+    D --> N
+    R --> N
+    N --> T
+    T --> P
+    P --> V
+    T --> V
+    V --> H

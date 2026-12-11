@@ -1,0 +1,18 @@
+flowchart TD
+    Start["CLI Command (`analyze` IMPLEMENTED / `discover` PROPOSED)"]
+    VRepo["1. Validate Worktree Root<br/>(git --no-optional-locks, clean env, timeout)<br/>[IMPLEMENTED]"]
+    VOut["2. Validate Output Destinations<br/>(Block target/, protected files, symlinks/junctions,<br/>unapproved dirs, unrelated overwrites)<br/>[IMPLEMENTED + Phase 2 docs/ guard PROPOSED]"]
+    SnapBefore["3. Capture Before Snapshot<br/>(HEAD, clean tree check, expected-head,<br/>SHA-256 tracked files + symlink metadata)<br/>[IMPLEMENTED]"]
+    Run["4. Execute Read-Only Analysis<br/>(Tracked files only, contained paths, no target writes)<br/>[IMPLEMENTED]"]
+    SnapAfter["5. Pre-Write & Post-Write Integrity Verification<br/>(Atomic temp+os.replace writes, then compare SHA-256)<br/>[IMPLEMENTED]"]
+    Fail["Abort with Typed RepoForgeError (Exit 1)<br/>Zero Target Mutations"]
+
+    Start --> VRepo
+    VRepo -->|Invalid / Subdir| Fail
+    VRepo --> VOut
+    VOut -->|Unsafe / Protected| Fail
+    VOut --> SnapBefore
+    SnapBefore -->|Dirty / Wrong SHA| Fail
+    SnapBefore --> Run
+    Run --> SnapAfter
+    SnapAfter -->|Any Mutation Detected| Fail

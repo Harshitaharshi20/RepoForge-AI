@@ -1,0 +1,40 @@
+flowchart TB
+    Target["target/click (Read-Only Pinned Baseline: cf19179e...)"]
+    GH["GitHub REST API (pallets/click Issues)"]
+
+    subgraph Implemented ["IMPLEMENTED & VERIFIED (Checkpoint 4c02a88)"]
+        E01["Engine 01: Repository Intelligence v1<br/>(repoforge.intel / `analyze`)"]
+        Guards["Safety Guards<br/>(output_guard + git_inspector SHA-256)"]
+        IntelOut["artifacts/repo_index.json<br/>reports/repo_intel_v1.md"]
+    end
+
+    subgraph Proposed ["PROPOSED (Phase 2)"]
+        E02["Engine 02: Demand Mining v1<br/>(repoforge.demand / `discover`)"]
+        Snap["artifacts/demand/github_snapshot.json<br/>(Offline Replay Cache)"]
+        Cand["artifacts/demand/candidates.json<br/>artifacts/demand/rejected.json<br/>reports/demand_report.md"]
+    end
+
+    subgraph Planned ["PLANNED (Engines 03-09)"]
+        E03["Engine 03: Novelty & Feasibility"]
+        E04["Engine 04: Task Generation"]
+        E05["Engine 05-06: Isolated Reference & Safety"]
+        E07["Engine 07-08: Test Gen & Verification"]
+        E09["Engine 09: Harbor Packaging (>=5 Tasks)"]
+    end
+
+    Target -->|Read-only Git + AST| E01
+    Guards -.->|Protects target/ & workspace| E01
+    E01 --> IntelOut
+
+    IntelOut -->|RepoIndex provenance| E02
+    GH -->|Paginated REST / Optional GITHUB_TOKEN| E02
+    E02 --> Snap
+    Snap -->|Deterministic offline replay| E02
+    E02 --> Cand
+
+    IntelOut --> E03
+    Cand --> E03
+    E03 --> E04
+    E04 --> E05
+    E05 --> E07
+    E07 --> E09

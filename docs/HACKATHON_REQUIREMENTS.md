@@ -1,0 +1,33 @@
+# Innodata AI Hackathon — Track 1 Requirements
+
+**Track**: Innodata AI Hackathon — Track 1: Coding Task Factory  
+**Status**: `IN_PROGRESS` (Stage 1 of 10 complete)
+
+---
+
+## 1. Confirmed Requirements (From Project Brief)
+
+| # | Requirement | Mapping | Status |
+| --- | --- | --- | --- |
+| 1 | Repository intelligence | [01_REPOSITORY_INTELLIGENCE.md](engines/01_REPOSITORY_INTELLIGENCE.md) | `IMPLEMENTED`, `VERIFIED` |
+| 2 | Developer demand mining | [02_DEMAND_MINING.md](engines/02_DEMAND_MINING.md) | `PROPOSED` |
+| 3 | Novelty and feasibility verification | [03_NOVELTY_FEASIBILITY.md](engines/03_NOVELTY_FEASIBILITY.md) | `PLANNED` |
+| 4 | Structured coding task generation | [04_TASK_GENERATION.md](engines/04_TASK_GENERATION.md) | `PLANNED` |
+| 5 | Isolated reference implementation | [05_REFERENCE_IMPLEMENTATION.md](engines/05_REFERENCE_IMPLEMENTATION.md) | `PLANNED` |
+| 6 | Independent test generation | [07_TEST_GENERATION.md](engines/07_TEST_GENERATION.md) | `PLANNED` |
+| 7 | Feature and regression verification | [08_VERIFICATION.md](engines/08_VERIFICATION.md) | `PLANNED` |
+| 8 | Mutation and anti-cheating validation | [08_VERIFICATION.md](engines/08_VERIFICATION.md) | `PLANNED` |
+| 9 | Harbor-compatible task packaging | [09_HARBOR_PACKAGING.md](engines/09_HARBOR_PACKAGING.md) | `PLANNED` |
+| 10 | At least five distinct validated feature tasks | [SUBMISSION.md](SUBMISSION.md) | `PLANNED` |
+
+### Hard Constraints
+
+- **No bug-fix tasks**: Only genuine feature/enhancement tasks are eligible.
+- **Pinned clean baseline**: Every task originates from unmodified `target/click` at `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1` (Click `8.5.1`).
+- **Evidence chain**: Maintain end-to-end Demand-to-Code Evidence Chain provenance.
+
+---
+
+## 2. Awaiting Confirmation (`NOT_VERIFIED`)
+
+Official external hackathon specification documents are not present inside the workspace. Detailed Harbor schema specifics, exact judging weights, submission deadlines, and runtime resource caps await confirmation from official hackathon documentation.
