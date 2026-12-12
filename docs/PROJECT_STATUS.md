@@ -21,7 +21,7 @@
 | Click #3022 specification | `APPROVED_FOR_TEST_GENERATION` | Revision `64d3883e26d4` passed the existing validator and gate using a Codex-authored offline response. All 11 clauses have planned verification coverage. |
 | Engines 06–07: Baseline workspace and independent tests | `IMPLEMENTED`, `VERIFIED` for the local baseline run | 11 pytest functions, 71 cases. The clean copy produced 36 expected assertion failures and 35 passes. Workspace copy and cleanup verified with target integrity checks. |
 | Engines 05 and 08: Offline reference and runtime verification | `IMPLEMENTED` | Click #3022 reference, NOP, Oracle, matched regressions, CVP-001, and task-specific mutations. See `docs/VALIDATION.md`. |
-| Engine 09: Harbor packaging | `IMPLEMENTED` for deterministic export | Click #3022 exported in the documented Harbor 1.4 single-step layout. Regeneration matched all files. Harbor NOP and Oracle remain pending. |
+| Engine 09: Harbor packaging | `DIRECT_DOCKER_VERIFIED` for Click #3022 | The deterministic package passed direct Docker NOP and Oracle. Harbor 0.28.0 runtime verification remains blocked because the Docker Desktop kernel does not advertise `CONFIG_NFT_FIB_INET`. |
 
 Milestones 2 and 3 verification with Python 3.13.1 and pytest 9.2.0 produced **10 focused passes** and **104 full-suite passes, 1 skipped**. The existing Windows OS symlink test skipped because the process lacked symlink creation privileges.
 

@@ -46,10 +46,12 @@ Package verified coding tasks, isolated Docker environments, evaluation tests, r
 
 ## 13. Testing Strategy
 - Structural bundle linter + Docker container verification run per packaged task.
+- The direct Docker fallback runs the packaged scripts with read-only test and Oracle-only solution mounts, a writable verifier output mount, and `--network none`. It reports `DIRECT_DOCKER_VERIFIED` only when rewards, case identities, and target integrity match. This result is separate from Harbor runtime verification.
 
 ## 14. Known Limitations
-- Docker 29.1.3 was reachable. Harbor tooling and the required cached base image were absent. No image was pulled and no tooling was installed.
+- Harbor 0.28.0 is now installed in a separate Windows environment and the approved task image built with Docker 29.1.3. The runtime attempt stopped before NOP verification because the installed backend requires `CONFIG_NFT_FIB_INET` to enforce the task's no-network policy. A Docker daemon with that kernel capability and access to Harbor's pinned egress sidecar base is needed to continue. See [validation evidence](../VALIDATION.md).
 - The generated package bytes are deterministic for the same inputs. The Docker base uses a versioned tag, and the dependency pins specify versions. Confirm the resolved image digest and wheel hashes before claiming byte-reproducible container builds.
+- The Click #3022 image contains CRLF in `src/click/utils.py`, while the reviewed reference patch uses LF. A later reproducibility correction should align packaged reference preimage bytes with the patch at export time, with a targeted Linux `git apply --check` regression. The accepted package remains preserved. Direct Docker needed a hash-checked line-ending normalization inside Oracle only.
 
 ## 15. Related Documentation
 - [HACKATHON_REQUIREMENTS.md](../HACKATHON_REQUIREMENTS.md), [SUBMISSION.md](../SUBMISSION.md), [DEPLOY.md](../DEPLOY.md), [08_VERIFICATION.md](08_VERIFICATION.md).

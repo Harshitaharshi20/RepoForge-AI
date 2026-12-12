@@ -88,3 +88,17 @@
 - The primary bundle is `artifacts/harbor/task-pallets-click-3022/64d3883e26d4/`. A second export to `64d3883e26d4-replay/` matched all 15 files byte for byte. The package SHA-256 is `2fcb6a2c12156703618816ad27e209336c35132cbcd21c7b3c02c6bbbd057c9d`.
 - Both patch applicability preflights and both shell syntax checks passed. Harbor NOP and Oracle were unrun. The local Docker daemon was reachable, and the required base image and Harbor tooling were unavailable locally.
 - RepoForge packaging tests passed 7 tests in 0.61 seconds. The complete suite passed 115 tests with one Windows symlink privilege skip in 162.97 seconds.
+
+## 7. Click #3022 Harbor runtime attempt
+
+- Harbor `0.28.0` installed in `%LOCALAPPDATA%\RepoForge\harbor-0.28.0`. Its version check and `pip check` passed. Build and trial evidence is under `artifacts/harbor-runs/click-3022-20261212-231400/`.
+- The approved `linux/amd64` base `python:3.13.1-bookworm` resolved to `sha256:331d6556baf032897f36a9ef4b52688d7f4809d14927dab9fb2400651e4aaa89`. The Docker build passed the baseline archive checksum and labeled the image with the pinned Click revision.
+- Native Harbor rejected `network_mode = "no-network"` before starting the NOP verifier. The installed Docker backend requires an nftables kernel probe. A repeat with pulls disabled exited 1. Docker Desktop's kernel `6.6.87.2-microsoft-standard-WSL2` exposed no `CONFIG_NFT_FIB_INET` setting in `/proc/config.gz`. A WSL distribution sharing that daemon would use the same kernel.
+- The Harbor job recorded zero completed trials and produced no `evaluation.json`, `pytest.xml`, or `reward.txt`. Oracle was never started. The original task package and reward logic were preserved. The target remained clean at the pinned HEAD, with all 179 tracked SHA-256 hashes and modes unchanged.
+
+## 8. Click #3022 direct Docker verification
+
+- **`DIRECT_DOCKER_VERIFIED`**. The original built image `sha256:d71761c4ee4e9f73cfb36b79630744439a94053adc09e979edb253d01345caef` ran in fresh disposable Linux/amd64 containers with `--pull=never --network none`. Tests were mounted read-only in both runs, and the solution was mounted read-only only for Oracle.
+- NOP ran the packaged verifier against the original image and recorded reward 0, 36 expected assertion failures with matching case identities, and 35 passes. Oracle ran the packaged solution and verifier and recorded reward 1 with all 71 cases passing. Both result sets had zero skips and collection errors.
+- The first Oracle attempt stopped at `git apply --check` because the image's copy of `src/click/utils.py` contained CRLF and the reference patch uses LF. The retry checked that file's original archived SHA-256 and normalized CRLF only in the disposable Oracle container before invoking the unchanged solution entry point.
+- Evidence and the exact Docker commands are under `artifacts/direct-docker-runs/click-3022-64d3883e26d4-lf/`. The initial failure remains under `artifacts/direct-docker-runs/click-3022-64d3883e26d4/`. Package hashes and all 179 original target SHA-256 hashes and tracked modes matched after the run. Harbor runtime verification remains blocked.
