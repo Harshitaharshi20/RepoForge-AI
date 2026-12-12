@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from pathlib import Path
 import re
 from typing import Any
 
@@ -29,6 +30,15 @@ _DIFF_PATCH_RE = re.compile(
 _CODE_BLOCK_RE = re.compile(r"```(?:python)?\s*(.*?)```", re.S | re.I)
 _IMPL_BLOCK_RE = re.compile(
     r"\b(?:def\s+[A-Za-z_][A-Za-z0-9_]*\s*\(|class\s+[A-Za-z_][A-Za-z0-9_]*\s*[:(])"
+)
+_NON_PRESCRIPTION_RE = re.compile(
+    r"\b(?:without\s+prescrib(?:ing|e)|do\s+not\s+prescrib(?:ing|e)|not\s+prescrib(?:ing|e)|without\s+mandating)\b"
+    r"[^.\n]{0,80}\b(?:internal|implementation|location|solution)\b",
+    re.I,
+)
+_INDIRECT_CALLER_EXCLUDE_RE = re.compile(
+    r"do\s+not\s+introduce\s+[^.\n]{0,80}\bchanges\s+to\s+indirect\s+callers\s*(?:\(([^)]+)\))?",
+    re.I,
 )
 
 
@@ -408,15 +418,31 @@ def validate_generated_draft(
         clause_by_ref[cl.decision_id] = cl
 
     known_repo_idents: set[str] = set()
+    internal_location_idents: set[str] = set()
     for mod in verified.repo_index.modules:
-        known_repo_idents.add(mod.module_name.lower())
+        mod_low = mod.module_name.lower()
+        stem_low = Path(mod.relative_path).stem.lower()
+        known_repo_idents.add(mod_low)
+        if stem_low and stem_low != "__init__":
+            known_repo_idents.add(stem_low)
+            internal_location_idents.add(stem_low)
+        for seg in mod_low.split("."):
+            if seg and seg != "__init__" and len(seg) > 2:
+                internal_location_idents.add(seg)
+        internal_location_idents.add(mod_low)
         for sym in mod.symbols:
             known_repo_idents.add(sym.name.lower())
             known_repo_idents.add(sym.qualname.lower())
+            if len(sym.name) > 3:
+                internal_location_idents.add(sym.name.lower())
+            internal_location_idents.add(sym.qualname.lower())
     for ev in context.evidence_items:
         if ev.symbol_name:
             known_repo_idents.add(ev.symbol_name.lower())
             known_repo_idents.add(ev.symbol_name.split(".")[-1].lower())
+        ev_stem = Path(ev.file_path).stem.lower()
+        if ev_stem and ev_stem != "__init__":
+            internal_location_idents.add(ev_stem)
 
     human_auth_ok = True
 
@@ -428,6 +454,7 @@ def validate_generated_draft(
         require_non_empty_for_human_claim: bool,
         claim_text: str,
         allow_scope_guard: bool,
+        check_implementation_claims: bool = False,
     ) -> None:
         nonlocal reference_ok, human_auth_ok
         if require_non_empty_for_human_claim and not ref_ids:
@@ -437,6 +464,7 @@ def validate_generated_draft(
                 f"{item_label} claims human approval without matching verified contract clause reference."
             )
             return
+        resolved_clauses: list[StableContractClause] = []
         for ref_id in ref_ids:
             clause = clause_by_ref.get(ref_id)
             if clause is None:
@@ -453,6 +481,7 @@ def validate_generated_draft(
                     f"Clause '{clause.clause_id}' specification_revision '{clause.specification_revision}' mismatches '{SPEC_REVISION}'."
                 )
                 continue
+            resolved_clauses.append(clause)
             if clause.is_legacy_positional:
                 # Strict legacy positional authorization (never broadened under v1.2.0)
                 if not legacy_req_targets or not set(legacy_req_targets).issubset(
@@ -472,6 +501,51 @@ def validate_generated_draft(
                 ok_align, diag = check_clause_diagnostic_alignment(clause, claim_text)
                 if not ok_align and diag:
                     warnings.append(f"{item_label} ({clause.clause_id}): {diag}")
+
+        if check_implementation_claims and require_non_empty_for_human_claim and resolved_clauses:
+            combined_clause_text = " ".join(
+                tok
+                for cl in resolved_clauses
+                for tok in (cl.statement, *cl.authorized_scope)
+            ).lower()
+            claim_tokens = {
+                tok.lower()
+                for tok in re.findall(r"\b[A-Za-z_][A-Za-z0-9_.]*\b", claim_text)
+            }
+            unapproved_locs = sorted(
+                loc
+                for loc in (claim_tokens & internal_location_idents)
+                if not re.search(rf"(?<![A-Za-z0-9_.]){re.escape(loc)}(?![A-Za-z0-9_.])", combined_clause_text)
+            )
+            has_non_prescription_guard = bool(_NON_PRESCRIPTION_RE.search(combined_clause_text))
+            if unapproved_locs:
+                if has_non_prescription_guard:
+                    human_auth_ok = False
+                    errors.append(
+                        f"{item_label} claims human approval for unapproved internal implementation location(s) "
+                        f"{unapproved_locs} despite non-prescription contract guard."
+                    )
+                else:
+                    warnings.append(
+                        f"{item_label} claims human approval referencing repository implementation location(s) "
+                        f"{unapproved_locs} absent from bound clause scope (retain review_required unless explicitly approved)."
+                    )
+            for excl_match in _INDIRECT_CALLER_EXCLUDE_RE.finditer(combined_clause_text):
+                raw_cats = excl_match.group(1) or ""
+                excluded_terms = [
+                    w.strip().rstrip("s")
+                    for w in re.split(r"[,;/]|\band\b", raw_cats)
+                    if len(w.strip()) > 3
+                ]
+                for term in excluded_terms:
+                    if re.search(rf"\b{re.escape(term)}s?\b", claim_text.lower()) and not re.search(
+                        rf"\b(?:preserve|without changing|no changes? to)\b[^.\n]{{0,40}}\b{re.escape(term)}s?\b",
+                        claim_text.lower(),
+                    ):
+                        human_auth_ok = False
+                        errors.append(
+                            f"{item_label} claims human approval involving indirect caller '{term}' excluded by bound clause scope."
+                        )
 
     for req in draft.functional_requirements:
         req_refs = _collect_refs(req.human_decision_id, req.human_decision_ids)
@@ -543,6 +617,7 @@ def validate_generated_draft(
                 require_non_empty_for_human_claim=(dd.approved_by_human or dd.source_kind == "human_approved_decision"),
                 claim_text=f"{dd.statement} {dd.rationale}",
                 allow_scope_guard=True,
+                check_implementation_claims=True,
             )
 
     for con in draft.approved_constraint_bindings:
@@ -590,10 +665,7 @@ def validate_generated_draft(
     warnings.extend(cov_warnings)
     warnings.extend(cov_conflicts)
     for cov_entry in coverage_matrix:
-        if (
-            cov_entry.required_verification_method in {"static_check", "diff_inspection"}
-            and cov_entry.coverage_status in {"partial", "missing"}
-        ):
+        if cov_entry.coverage_status in {"partial", "missing", "conflicting"}:
             planned_verification_ok = False
 
     # 5. Scope & solution-patch leakage check

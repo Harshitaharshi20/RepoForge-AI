@@ -322,7 +322,19 @@ def evaluate_contract_coverage(
                             f"Constraint '{c.constraint_id}' verification_method '{c.verification_method}' mismatches required '{req_method}'."
                         )
         else:
-            # Behavioral or compatibility clause requires observable REQ/constraint -> AC -> TestScenario linkage
+            # Behavioral or compatibility clause requires observable REQ/AC/TestScenario linkage
+            for vp in direct_vps:
+                if vp.verification_method != req_method:
+                    missing_links.append(
+                        f"Verification method mismatch on plan '{vp.plan_id}' for clause '{clause.clause_id}': "
+                        f"expected executable '{req_method}', found '{vp.verification_method}'."
+                    )
+            for c in ref_cons:
+                if c.verification_method != req_method:
+                    missing_links.append(
+                        f"Constraint '{c.constraint_id}' for clause '{clause.clause_id}' uses verification_method='{c.verification_method}', "
+                        f"expected '{req_method}'."
+                    )
             if not ref_reqs and not ref_cons:
                 missing_links.append(
                     f"Behavioral/compatibility clause '{clause.clause_id}' must link to a FunctionalRequirement or StructuredConstraintBinding."
@@ -349,7 +361,12 @@ def evaluate_contract_coverage(
                                 f"Clause '{clause.clause_id}' test scenarios lack matching verification_method='{req_method}'."
                             )
             elif ref_cons:
-                if not direct_vps and not linked_acs:
+                if req_method in {"unit_test", "cli_test"}:
+                    missing_links.append(
+                        f"Behavioral/compatibility clause '{clause.clause_id}' requires executable '{req_method}' coverage "
+                        "via FunctionalRequirement -> AcceptanceCriterion -> TestScenarioPlan rather than constraint bindings alone."
+                    )
+                elif not direct_vps and not linked_acs:
                     missing_links.append(
                         f"Compatibility constraint '{ref_con_ids}' for clause '{clause.clause_id}' lacks verification plan or AC."
                     )

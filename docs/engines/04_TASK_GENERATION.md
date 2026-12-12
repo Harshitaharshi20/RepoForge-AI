@@ -4,7 +4,7 @@
 Transform verified novel, feasible feature candidates from Engine 03 into schema-validated, evidence-grounded feature-development task specifications without inventing baseline APIs, silently promoting unresolved assumptions, generating reference implementation patches, or modifying `target/` repositories.
 
 ## 2. Current Implementation Status
-`IMPLEMENTED`, `VERIFIED` offline (`1.2.0`: `MockProvider`, deterministic offline `ReplayProvider` with strict version-boundary checks, mocked HTTP tests for `GeminiHTTPProvider`, Stable Behavioral Contracts, deterministic `ContractCoverageMatrix`, compact prompt/request budget enforcement, generic regression suite, and read-only historical inspection of preserved `1.0.0`/`1.1.0` packages; live `1.2.0` Gemini execution awaits human contract approval + `GEMINI_API_KEY` + `--allow-live`). Package: `repoforge.generate`, CLI: `python -m repoforge generate`.
+`IMPLEMENTED`, `VERIFIED` offline (`1.2.0`: `MockProvider`, deterministic offline `ReplayProvider` with strict version-boundary checks, mocked HTTP tests for `GeminiHTTPProvider`, Stable Behavioral Contracts, deterministic `ContractCoverageMatrix`, compact prompt/request budget enforcement, validation-guided `repair` workflow `gen-repair-v1.0.0`, generic regression suite, and read-only historical inspection of preserved `1.0.0`/`1.1.0` packages; live `6f5003194b94` recorded `review_required`, and live `repair` execution awaits explicit authorization + `GEMINI_API_KEY` + `--allow-live`). Package: `repoforge.generate`, CLI: `python -m repoforge generate` and `python -m repoforge repair`.
 
 ## 3. Inputs
 - Clean Git target checkout (`--repo`, `--expected-head`)
@@ -34,7 +34,7 @@ Staged package under `artifacts/tasks/<task-id>/<generation-id>/` published atom
 - Engines 01–03 (`repoforge.intel`, `repoforge.demand`, `repoforge.assess`), Python stdlib HTTP (`urllib.request`). No external LLM SDKs added to `pyproject.toml`.
 
 ## 8. Data Contracts
-- Defined in [repoforge/generate/models.py](../../repoforge/generate/models.py), [repoforge/generate/coverage.py](../../repoforge/generate/coverage.py), and [DATA_CONTRACTS.md](../DATA_CONTRACTS.md) (`schema_version = "1.2.0"`, `generator_version = "1.2.0"`, `engine = "repoforge-generate-v1"`, preserving legacy hash/positional compatibility for `1.0.0`/`1.1.0` `HumanDesignDecisionsFile` inputs without silent expansion). Helpers: `build_human_design_decisions_file(...)`, `propose_v1_2_contract_migration(...)`, `evaluate_contract_coverage(...)`, `inspect_historical_package(...)`.
+- Defined in [repoforge/generate/models.py](../../repoforge/generate/models.py), [repoforge/generate/coverage.py](../../repoforge/generate/coverage.py), [repoforge/generate/repair.py](../../repoforge/generate/repair.py), and [DATA_CONTRACTS.md](../DATA_CONTRACTS.md) (`schema_version = "1.2.0"`, `generator_version = "1.2.0"`, `repair_prompt_version = "gen-repair-v1.0.0"`, `engine = "repoforge-generate-v1"`, preserving legacy hash/positional compatibility for `1.0.0`/`1.1.0` `HumanDesignDecisionsFile` inputs without silent expansion). Helpers: `build_human_design_decisions_file(...)`, `propose_v1_2_contract_migration(...)`, `evaluate_contract_coverage(...)`, `inspect_historical_package(...)`, `prepare_repair_request(...)`, `run_repair_generation(...)`.
 
 ## 9. Processing Workflow
 1. Enforce clean baseline & SHA, cross-verify Phase 1–3 inputs, and build bounded context bundle (`EV-*`).
@@ -56,7 +56,7 @@ Staged package under `artifacts/tasks/<task-id>/<generation-id>/` published atom
 - `tests/generate/` covering providers, mocked Gemini HTTP retries/timeouts/redirects/redaction, replay mismatches, schema/ID/excerpt/path/semantic validation, self-approval/prompt-injection blocking, interrupted staging, and Click `#3022` replay integration.
 
 ## 14. Known Limitations
-- Live Gemini generation is `NOT_VERIFIED` pending `GEMINI_API_KEY` and explicit `--allow-live` approval.
+- Live Gemini `1.2.0` `generate` executed `6f5003194b94` (`review_required`, preserved untouched); live execution of the Phase 4.4.6 Click `#3022` `repair` request (`72c1ccde926b`) is `NOT_VERIFIED` pending explicit authorization, `GEMINI_API_KEY`, and `--allow-live`.
 - Repeated live LLM calls are non-deterministic; determinism applies to `ReplayProvider` reproduction of a recorded response and downstream validation/gating.
 - An issue excerpt match is necessary for `directly_stated` provenance but never sufficient to establish semantic entailment (`runtime_verified=false`).
 - Proposed benchmark contracts for `#3022` remain unapproved until a human-authored `HumanDesignDecisionsFile` is explicitly supplied; target runtime tests have not been executed (`runtime_verified=false`).

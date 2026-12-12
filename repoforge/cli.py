@@ -42,6 +42,9 @@ from repoforge.generate.providers import MAX_ALLOWED_OUTPUT_TOKENS
 from repoforge.generate.providers import MockProvider
 from repoforge.generate.providers import ReplayProvider
 from repoforge.generate.providers import validate_max_output_tokens
+from repoforge.generate.repair import prepare_repair_request
+from repoforge.generate.repair import run_repair_generation
+from repoforge.generate.repair import write_repair_request_artifact
 from repoforge.generate.reporter import validate_task_package_paths
 from repoforge.generate.reporter import write_failed_generation_diagnostic
 from repoforge.generate.reporter import write_task_package_staged
@@ -1087,3 +1090,386 @@ def generate_command(
     table.add_row("Disposition", spec.generation_status)
     table.add_row("Package Directory", str(resolved_files["task_spec"].parent))
     console.print(table)
+
+
+@main.command("repair")
+@click.option(
+    "--repo",
+    "repo_path",
+    required=True,
+    type=click.Path(path_type=Path),
+    help="Path to the target Git repository root.",
+)
+@click.option(
+    "--source-package",
+    "source_package_dir",
+    required=True,
+    type=click.Path(path_type=Path),
+    help="Existing completed generation package directory to repair (preserved read-only).",
+)
+@click.option(
+    "--expected-head",
+    default=None,
+    type=str,
+    help="Optional 40-char expected Git HEAD commit SHA.",
+)
+@click.option(
+    "--repo-index",
+    "repo_index_path",
+    default=Path("artifacts/repo_index.json"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+)
+@click.option(
+    "--snapshot",
+    "snapshot_paths",
+    multiple=True,
+    required=True,
+    type=click.Path(path_type=Path),
+)
+@click.option(
+    "--eligible",
+    "eligible_path",
+    default=Path("artifacts/assessment_v1_1/eligible_candidates.json"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+)
+@click.option(
+    "--novelty",
+    "novelty_path",
+    default=Path("artifacts/assessment_v1_1/novelty_assessments.json"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+)
+@click.option(
+    "--feasibility",
+    "feasibility_path",
+    default=Path("artifacts/assessment_v1_1/feasibility_assessments.json"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+)
+@click.option(
+    "--impact",
+    "impact_path",
+    default=Path("artifacts/assessment_v1_1/impact_analysis.json"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+)
+@click.option(
+    "--review-required",
+    "review_required_path",
+    default=None,
+    type=click.Path(path_type=Path),
+)
+@click.option(
+    "--include-review-required",
+    is_flag=True,
+    default=False,
+)
+@click.option(
+    "--demand-manifest",
+    "demand_manifest_paths",
+    multiple=True,
+    type=click.Path(path_type=Path),
+)
+@click.option(
+    "--design-decisions",
+    "human_decisions_path",
+    required=True,
+    type=click.Path(path_type=Path),
+    help="Active human-approved v1.2.0 HumanDesignDecisionsFile JSON.",
+)
+@click.option(
+    "--review-findings",
+    "human_findings_path",
+    default=None,
+    type=click.Path(path_type=Path),
+    help="Optional HumanReviewFindingsFile JSON supplying explicit semantic review findings.",
+)
+@click.option(
+    "--provider",
+    "provider_name",
+    type=click.Choice(["mock", "replay", "gemini"], case_sensitive=False),
+    default=None,
+)
+@click.option(
+    "--model",
+    "model_id",
+    default=None,
+    type=str,
+)
+@click.option(
+    "--replay-from",
+    "replay_from_path",
+    default=None,
+    type=click.Path(path_type=Path),
+)
+@click.option(
+    "--mock-response",
+    "mock_response_path",
+    default=None,
+    type=click.Path(path_type=Path),
+)
+@click.option(
+    "--prepare-only",
+    is_flag=True,
+    default=False,
+    help="Prepare and write bounded RepairRequestArtifact JSON offline without invoking a provider.",
+)
+@click.option(
+    "--repair-request-out",
+    "repair_request_out",
+    default=None,
+    type=click.Path(path_type=Path),
+    help="Optional JSON output path when using --prepare-only.",
+)
+@click.option(
+    "--allow-live",
+    is_flag=True,
+    default=False,
+)
+@click.option(
+    "--output-root",
+    "output_root",
+    default=Path("artifacts/tasks"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+)
+@click.option(
+    "--max-chars",
+    "max_chars",
+    default=DEFAULT_MAX_CONTEXT_CHARS,
+    show_default=True,
+    type=int,
+)
+@click.option(
+    "--max-prompt-chars",
+    "max_prompt_chars",
+    default=DEFAULT_MAX_PROMPT_CHARS,
+    show_default=True,
+    type=int,
+)
+@click.option(
+    "--max-request-bytes",
+    "max_request_bytes",
+    default=DEFAULT_MAX_REQUEST_BYTES,
+    show_default=True,
+    type=int,
+)
+@click.option(
+    "--max-output-tokens",
+    "max_output_tokens",
+    default=8192,
+    show_default=True,
+    type=int,
+)
+@click.option(
+    "--timeout",
+    "timeout_seconds",
+    default=60.0,
+    show_default=True,
+    type=float,
+)
+@click.option(
+    "--allow-custom-output-dir",
+    is_flag=True,
+    default=False,
+)
+def repair_command(
+    repo_path: Path,
+    source_package_dir: Path,
+    expected_head: str | None,
+    repo_index_path: Path,
+    snapshot_paths: tuple[Path, ...],
+    eligible_path: Path,
+    novelty_path: Path,
+    feasibility_path: Path,
+    impact_path: Path,
+    review_required_path: Path | None,
+    include_review_required: bool,
+    demand_manifest_paths: tuple[Path, ...],
+    human_decisions_path: Path,
+    human_findings_path: Path | None,
+    provider_name: Literal["mock", "replay", "gemini"] | None,
+    model_id: str | None,
+    replay_from_path: Path | None,
+    mock_response_path: Path | None,
+    prepare_only: bool,
+    repair_request_out: Path | None,
+    allow_live: bool,
+    output_root: Path,
+    max_chars: int,
+    max_prompt_chars: int,
+    max_request_bytes: int,
+    max_output_tokens: int,
+    timeout_seconds: float,
+    allow_custom_output_dir: bool,
+) -> None:
+    """Validation-guided specification repair preserving source packages and approved contracts."""
+    resolved_repo: Path | None = None
+    context = None
+    revision_id: str | None = None
+    protected_inputs: list[Path] = []
+    try:
+        validate_max_output_tokens(max_output_tokens)
+        resolved_mode = provider_name.lower() if provider_name else None
+        if prepare_only:
+            target_provider_id = resolved_mode or "gemini"
+            target_model_id = (model_id or "gemini-3.5-flash-lite").strip()
+            provider = None
+        else:
+            if resolved_mode is None:
+                if replay_from_path is not None:
+                    resolved_mode = "replay"
+                elif mock_response_path is not None:
+                    resolved_mode = "mock"
+                else:
+                    raise GenerationInputError(
+                        "Specify --prepare-only or --provider [mock|replay|gemini] explicitly."
+                    )
+            if resolved_mode == "replay":
+                if replay_from_path is None:
+                    raise GenerationInputError("--replay-from is required when --provider replay is used.")
+                provider = ReplayProvider(replay_from_path)
+            elif resolved_mode == "mock":
+                if mock_response_path is None or not mock_response_path.is_file():
+                    raise GenerationInputError("Existing --mock-response JSON file is required for mock repair.")
+                provider = MockProvider(
+                    raw_response=mock_response_path.read_text(encoding="utf-8"),
+                    model_id=model_id or "mock-task-spec-v1",
+                )
+            elif resolved_mode == "gemini":
+                if not allow_live:
+                    raise GenerationInputError(
+                        "Refusing live Gemini API repair request without explicit --allow-live authorization."
+                    )
+                if not model_id or not model_id.strip():
+                    raise GenerationInputError("--model is required when using --provider gemini.")
+                provider = GeminiHTTPProvider(model_id=model_id)
+            else:
+                raise GenerationInputError(f"Unsupported provider '{resolved_mode}'.")
+            target_provider_id = provider.provider_id
+            target_model_id = provider.model_id
+
+        prep = prepare_repair_request(
+            repo_path,
+            source_package_dir=source_package_dir,
+            expected_head=expected_head,
+            repo_index_path=repo_index_path,
+            snapshot_paths=snapshot_paths,
+            eligible_path=eligible_path,
+            novelty_path=novelty_path,
+            feasibility_path=feasibility_path,
+            impact_path=impact_path,
+            review_required_path=review_required_path,
+            include_review_required=include_review_required,
+            demand_manifest_paths=demand_manifest_paths,
+            human_decisions_path=human_decisions_path,
+            human_findings_path=human_findings_path,
+            provider_id=target_provider_id,
+            model_id=target_model_id,
+            max_chars=max_chars,
+            max_prompt_chars=max_prompt_chars,
+            max_request_bytes=max_request_bytes,
+            max_output_tokens=max_output_tokens,
+            timeout_seconds=timeout_seconds,
+        )
+        (
+            resolved_repo,
+            before_snapshot,
+            verified,
+            context,
+            _,
+            _,
+            _,
+            repair_artifact,
+            source_protected_files,
+        ) = prep
+        revision_id = repair_artifact.provenance.proposed_revision_id
+        protected_inputs = [
+            *_collect_protected_phase1_to_3_evidence(Path.cwd()),
+            *source_protected_files,
+            repo_index_path,
+            *snapshot_paths,
+            eligible_path,
+            novelty_path,
+            feasibility_path,
+            impact_path,
+            *([review_required_path] if review_required_path is not None else []),
+            *demand_manifest_paths,
+            human_decisions_path,
+            *([human_findings_path] if human_findings_path is not None else []),
+            *([replay_from_path] if replay_from_path is not None else []),
+            *([mock_response_path] if mock_response_path is not None else []),
+        ]
+
+        if prepare_only:
+            out_json = repair_request_out or (
+                output_root / "_repair_requests" / context.task_id / f"{revision_id}.repair_request.json"
+            )
+            written_req = write_repair_request_artifact(
+                repair_artifact,
+                out_path=out_json,
+                repo_root=resolved_repo,
+                workspace_root=Path.cwd(),
+                allow_custom_output_dir=allow_custom_output_dir,
+                protected_input_paths=protected_inputs,
+            )
+            console.print(
+                f"Prepared offline repair request '{revision_id}' -> {written_req} "
+                f"(prompt_chars={repair_artifact.serialized_prompt_chars}, request_bytes={repair_artifact.serialized_request_bytes})"
+            )
+            return
+
+        package_dir = output_root / context.task_id / revision_id
+        resolved_files = validate_task_package_paths(
+            package_dir,
+            repo_root=resolved_repo,
+            workspace_root=Path.cwd(),
+            allow_custom_output_dir=allow_custom_output_dir,
+            protected_input_paths=protected_inputs,
+        )
+        assert provider is not None
+        result = run_repair_generation(
+            resolved_repo=resolved_repo,
+            before_snapshot=before_snapshot,
+            verified=verified,
+            context=context,
+            repair_artifact=repair_artifact,
+            provider=provider,
+            timeout_seconds=timeout_seconds,
+        )
+        write_task_package_staged(result, resolved_files=resolved_files)
+        console.print(
+            f"Repaired package '{revision_id}' written -> {resolved_files['task_spec'].parent} "
+            f"(disposition={result.task_spec.generation_status})"
+        )
+    except ProviderError as exc:
+        if (
+            exc.diagnostic is not None
+            and resolved_repo is not None
+            and context is not None
+            and revision_id is not None
+        ):
+            try:
+                diag_path = write_failed_generation_diagnostic(
+                    exc.diagnostic,
+                    output_root=output_root,
+                    task_id=context.task_id,
+                    generation_id=revision_id,
+                    repo_root=resolved_repo,
+                    workspace_root=Path.cwd(),
+                    allow_custom_output_dir=allow_custom_output_dir,
+                    protected_input_paths=protected_inputs,
+                )
+                click.echo(f"Failure diagnostic written to: {diag_path}", err=True)
+            except RepoForgeError:
+                pass
+        click.echo(f"Error: {exc}", err=True)
+        sys.exit(1)
+    except RepoForgeError as exc:
+        click.echo(f"Error: {exc}", err=True)
+        sys.exit(1)
+    except OSError as exc:
+        click.echo(f"Error: Filesystem failure during task repair: {exc}", err=True)
+        sys.exit(1)

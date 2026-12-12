@@ -4,6 +4,18 @@ All notable changes to RepoForge AI are documented in this file.
 
 ## [Unreleased]
 
+### Added (`IMPLEMENTED`, `VERIFIED` offline) — Phase 4.4.6 Validation-Guided Specification Repair
+- **Generic Validator & Coverage Fixes (`repoforge/generate/coverage.py`, `validator.py`)**:
+  - Fixed `coverage.py` so `elif ref_cons:` constraint bindings and `direct_vps` cannot mark a `behavioral`/`compatibility` clause `covered` when its required executable verification method (`unit_test` / `cli_test`) is mismatched with `static_check` / `diff_inspection` or lacks a `FunctionalRequirement -> AcceptanceCriterion -> TestScenarioPlan` chain (confirming bug on `CL-CLICK-3022-008` in `6f5003194b94`).
+  - Added generic internal-location identifier and indirect-caller exclusion checks in `validator.py` so `ProposedDesignDecision` entries cannot claim `approved_by_human=true` when prescribing internal module locations or excluded indirect callers across non-prescription/exclusion clauses (confirming bug on `DD-001` in `6f5003194b94`), and failed `planned_verification_valid` cleanly when any contract clause coverage is `partial`/`missing`/`conflicting`.
+- **Reusable Offline Specification Repair Workflow (`repoforge/generate/repair.py`, `models.py`, `cli.py`, `__init__.py`)**:
+  - Added `HumanReviewFindingsFile`, `RepairFinding`, `RepairProvenance`, `RepairRequestArtifact`, `REPAIR_PROMPT_VERSION = "gen-repair-v1.0.0"`, `prepare_repair_request(...)`, `run_repair_generation(...)`, and `python -m repoforge repair` (`--prepare-only`, `--review-findings`, `--repair-request-out`, `--source-package`, `--max-output-tokens`).
+  - Preserved source packages untouched, verified provenance/response digests, separated `machine_detected` (`MF-*`) from explicit `human_review` (`HR-*`) findings, retained all approved contract clauses plus targeted `<UNTRUSTED_BASELINE_EVIDENCE>` + compact `<BACKGROUND_EVIDENCE_COORDINATES>` inside prompt/request budgets (`<= 58,000` chars / `<= 64,000` bytes), and passed every repaired draft through `validate_task_draft(...)` and `apply_quality_gate(...)`.
+- **Offline Verification & Click `#3022` Evidence Preservation (`tests/generate/test_phase4_4_6_repair_and_validator.py`)**:
+  - Preserved `artifacts/tasks_live_v1_2/task-pallets-click-3022/6f5003194b94/` (`review_required`) byte-for-byte while verifying offline replay revalidation under tightened rules (`artifacts/tasks_replay_v1_2_reval/task-pallets-click-3022/6f5003194b94/` -> `rejected`).
+  - Constructed `artifacts/repair_requests/click_3022_6f5003194b94_review_findings.json` (`12` findings `HR-001`..`HR-012`) and prepared `artifacts/repair_requests/click_3022_repair_preflight.json` (`proposed_revision_id="72c1ccde926b"`, `55,368` prompt chars, `59,898` bytes, `max_output_tokens=8192`, zero live Gemini calls).
+  - Added 4 generic & Click regression test functions; full automated suite (`.\.venv\Scripts\python.exe -m pytest -rs`) passed **`93 passed, 2 skipped`** in `276.47s`.
+
 ### Added (`IMPLEMENTED`, `VERIFIED` offline) — Phase 4.4.4.1 Gemini Output Budget & Response Diagnostics
 - **Configurable Bounded Output Budget (`providers.py`, `engine.py`, `cli.py`, `__init__.py`)**:
   - Kept `DEFAULT_MAX_OUTPUT_TOKENS = 4096` backward compatibility and added `--max-output-tokens` (`1..16384`, `MAX_ALLOWED_OUTPUT_TOKENS = 16384`, validated via `validate_max_output_tokens`) forwarded to Gemini `generationConfig.maxOutputTokens`.

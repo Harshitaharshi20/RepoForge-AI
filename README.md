@@ -81,6 +81,13 @@ Options: `--repo`, `--out` (default `artifacts/repo_index.json`), `--report` (de
 
 Options: `--design-decisions`, `--max-chars` (default `32000`), `--max-prompt-chars` (default `58000`), `--max-request-bytes` (default `64000`), `--max-output-tokens` (default `4096`, max `16384`), `--mock-response`, `--replay-from`, `--allow-live`, `--output-root`, `--allow-custom-output-dir`. See [docs/USAGE.md](docs/USAGE.md).
 
+### `repair` (`IMPLEMENTED`, `VERIFIED` offline — `gen-repair-v1.0.0`)
+
+```powershell
+# Prepare validated offline repair request JSON from a recorded package and explicit review findings
+.\.venv\Scripts\python.exe -m repoforge repair --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 --source-package artifacts/tasks_live_v1_2/task-pallets-click-3022/6f5003194b94 --snapshot artifacts/demand/github_snapshot.json --snapshot artifacts/demand_search_open/github_snapshot.json --demand-manifest artifacts/demand_v2_1/candidates.json --demand-manifest artifacts/demand_search_open/candidates.json --design-decisions artifacts/design_decisions/click_3022_v2.json --review-findings artifacts/repair_requests/click_3022_6f5003194b94_review_findings.json --model gemini-3.5-flash-lite --max-output-tokens 8192 --prepare-only --repair-request-out artifacts/repair_requests/click_3022_repair_preflight.json
+```
+
 ---
 
 ## Running Tests

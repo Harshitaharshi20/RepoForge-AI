@@ -117,4 +117,16 @@ See [03_NOVELTY_FEASIBILITY.md](engines/03_NOVELTY_FEASIBILITY.md).
 - Supports `--review-required` + `--include-review-required`, `--design-decisions <HumanDesignDecisionsFile>`, explicit prompt/request budgets (`--max-chars`, `--max-prompt-chars`, `--max-request-bytes`), and configurable output token budget `--max-output-tokens` (default `4096`, max `16384`, recommended `8192` for multi-clause Gemini generation) while protecting all Phase 1–3 evidence against accidental overwrite.
 - `ReplayProvider` enforces exact `(schema_version, generator_version, prompt_version)` equality and recorded `max_output_tokens` matching across generations; use Python helper `repoforge.generate.inspect_historical_package(package_dir)` for read-only verification of preserved `1.0.0`/`1.1.0` artifacts and `propose_v1_2_contract_migration(...)` for unapproved contract migration previews.
 
+### Targeted Specification Repair (`repair` — `IMPLEMENTED`, `VERIFIED` offline)
+
+```powershell
+# Prepare validated offline repair request JSON (requires explicit --review-findings for human findings)
+.\.venv\Scripts\python.exe -m repoforge repair --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 --source-package artifacts/tasks_live_v1_2/task-pallets-click-3022/6f5003194b94 --snapshot artifacts/demand/github_snapshot.json --snapshot artifacts/demand_search_open/github_snapshot.json --demand-manifest artifacts/demand_v2_1/candidates.json --demand-manifest artifacts/demand_search_open/candidates.json --design-decisions artifacts/design_decisions/click_3022_v2.json --review-findings artifacts/repair_requests/click_3022_6f5003194b94_review_findings.json --model gemini-3.5-flash-lite --max-output-tokens 8192 --prepare-only --repair-request-out artifacts/repair_requests/click_3022_repair_preflight.json
+
+# Execute repair via MockProvider / ReplayProvider / Gemini (Gemini requires GEMINI_API_KEY and --allow-live)
+.\.venv\Scripts\python.exe -m repoforge repair --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 --source-package <SOURCE_PACKAGE_DIR> --snapshot <SNAPSHOT_JSON> --design-decisions <DECISIONS_JSON> --review-findings <FINDINGS_JSON> --provider mock --mock-response <MOCK_DRAFT_JSON>
+```
+
+- Preserves the original `--source-package` untouched and verifies every input provenance/response digest before constructing `<MACHINE_DETECTED_VALIDATION_FINDINGS>` (`MF-*`), `<HUMAN_REVIEW_FINDINGS>` (`HR-*`), `<ORIGINAL_RECORDED_DRAFT>`, and targeted `<UNTRUSTED_BASELINE_EVIDENCE>`.
+
 See [04_TASK_GENERATION.md](engines/04_TASK_GENERATION.md).

@@ -16,6 +16,7 @@ GENERATOR_VERSION = "1.2.0"
 GENERATOR_ENGINE_MARKER = "repoforge-generate-v1"
 SPEC_REVISION = "1"
 PROMPT_VERSION = "gen-prompt-v1.2.0"
+REPAIR_PROMPT_VERSION = "gen-repair-v1.0.0"
 HISTORICAL_SCHEMA_VERSIONS = frozenset({"1.0.0", "1.1.0"})
 
 GenerationDisposition = Literal[
@@ -23,6 +24,7 @@ GenerationDisposition = Literal[
     "review_required",
     "rejected",
 ]
+RepairFindingSource = Literal["machine_detected", "human_review"]
 RequirementSourceKind = Literal[
     "directly_stated",
     "repository_derived",
@@ -778,3 +780,75 @@ class GenerationResult(BaseModel):
     validation_report: TaskValidationReport
     metadata: GenerationMetadata
     instruction_markdown: str
+
+
+class RepairFinding(BaseModel):
+    """Structured deficiency input driving validation-guided specification repair."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    finding_id: str
+    source_kind: RepairFindingSource
+    clause_ids: list[str] = Field(default_factory=list)
+    decision_ids: list[str] = Field(default_factory=list)
+    target_ids: list[str] = Field(default_factory=list)
+    category: str
+    severity: Literal["error", "blocking", "warning", "review"] = "blocking"
+    summary: str
+    required_action: str
+
+
+class HumanReviewFindingsFile(BaseModel):
+    """Explicit human semantic review findings bound to a source task generation package."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal["1.2.0"] = "1.2.0"
+    task_id: str
+    original_generation_id: str
+    reviewer: str = "human"
+    findings: list[RepairFinding] = Field(default_factory=list)
+
+
+class RepairProvenance(BaseModel):
+    """Tamper-evident provenance chain linking a proposed revision back to source generation and findings."""
+
+    source_package_dir: str
+    original_task_id: str
+    original_generation_id: str
+    original_schema_version: str
+    original_disposition: GenerationDisposition
+    original_response_fingerprint: str
+    contract_fingerprint: str
+    baseline_head_sha: str
+    proposed_revision_id: str
+    findings_fingerprint: str
+    repair_prompt_fingerprint: str
+    input_artifact_fingerprints: dict[str, str] = Field(default_factory=dict)
+
+
+class RepairRequestArtifact(BaseModel):
+    """Bounded, provenance-verified offline repair request manifest."""
+
+    schema_version: str = SCHEMA_VERSION
+    engine: Literal["repoforge-generate-v1"] = GENERATOR_ENGINE_MARKER
+    repair_prompt_version: str = REPAIR_PROMPT_VERSION
+    task_id: str
+    candidate_id: str
+    provider_id: str
+    model_id: str
+    max_output_tokens: int
+    max_prompt_chars: int
+    max_request_bytes: int
+    original_response_chars: int
+    serialized_prompt_chars: int
+    serialized_request_bytes: int
+    retained_clause_ids: list[str] = Field(default_factory=list)
+    retained_evidence_ids: list[str] = Field(default_factory=list)
+    omitted_background_evidence_ids: list[str] = Field(default_factory=list)
+    machine_findings: list[RepairFinding] = Field(default_factory=list)
+    human_findings: list[RepairFinding] = Field(default_factory=list)
+    provenance: RepairProvenance
+    system_prompt: str
+    user_prompt: str
+    runtime_verified: Literal[False] = False

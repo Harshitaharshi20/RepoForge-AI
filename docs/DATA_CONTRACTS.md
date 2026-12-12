@@ -76,6 +76,7 @@ Defined in [repoforge/generate/models.py](../repoforge/generate/models.py), [rep
 | `generation_metadata.json` | `GenerationMetadata`, `ProviderExecutionMetadata` | Canonical fields **Yes**; `execution_metadata` separates run telemetry | Records `schema_version`, `generator_version`, `prompt_version`, `generation_config["max_output_tokens"]`, `serialized_prompt_chars`, `serialized_request_bytes`, `context_fingerprint`, `input_artifact_fingerprints`, `finish_reason`, `response_incomplete`, redacted raw response & `recorded_response_fingerprint` |
 | `COMPLETE.json` | `PackageCompletionMarker` | **Yes** | Written atomically last so interrupted writes never look complete; never written on provider failure |
 | `_failed_diagnostics/<task-id>/<generation-id>.failure.json` | `ProviderFailureDiagnostic` | Telemetry / Error record | Separate sanitized diagnostic for failed provider calls (`failure_category`, `max_output_tokens`, `finish_reason`, `response_incomplete`, `token_usage`, `response_fingerprint`, redacted excerpt; never contains credentials or `COMPLETE.json`) |
+| `artifacts/repair_requests/<name>.json` | `HumanReviewFindingsFile`, `RepairRequestArtifact`, `RepairProvenance` | **Yes** | Binds `source_package_dir`, `original_generation_id`, `original_response_fingerprint`, `contract_fingerprint`, `proposed_revision_id`, explicit `RepairFinding` items (`machine_detected` vs `human_review`), `findings_fingerprint`, and `repair_prompt_fingerprint` (`gen-repair-v1.0.0`) |
 
 ---
 
