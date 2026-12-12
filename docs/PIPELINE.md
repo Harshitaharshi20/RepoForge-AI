@@ -9,8 +9,8 @@ Diagram source: [assets/task_factory_pipeline.mmd](assets/task_factory_pipeline.
 | Stage | Engine | Input | Primary Output | Status |
 | --- | --- | --- | --- | --- |
 | 1 | [01 Repository Intelligence](engines/01_REPOSITORY_INTELLIGENCE.md) | Clean pinned Git checkout (`target/click`) | `artifacts/repo_index.json`, `reports/repo_intel_v1.md` | `IMPLEMENTED`, `VERIFIED` |
-| 2 | [02 Demand Mining](engines/02_DEMAND_MINING.md) | `RepoIndex` + GitHub remote / offline snapshot | `artifacts/demand/*.json`, `reports/demand_report.md` | `PROPOSED` |
-| 3 | [03 Novelty & Feasibility](engines/03_NOVELTY_FEASIBILITY.md) | `RepoIndex` + `candidates.json` | Verified feasible & novel candidates | `PLANNED` |
+| 2 | [02 Demand Mining](engines/02_DEMAND_MINING.md) | `RepoIndex` + GitHub remote / offline snapshot | `artifacts/demand*/*.json`, `reports/demand*.md` | `IMPLEMENTED`, `VERIFIED` |
+| 3 | [03 Novelty & Feasibility](engines/03_NOVELTY_FEASIBILITY.md) | `RepoIndex` + verified snapshots + `candidates.json` | `artifacts/assessment*/*.json`, `reports/novelty_feasibility*.md` | `IMPLEMENTED`, `VERIFIED` |
 | 4 | [04 Task Generation](engines/04_TASK_GENERATION.md) | Approved novel feature candidates | Structured feature task specs | `PLANNED` |
 | 5 | [05 Reference Implementation](engines/05_REFERENCE_IMPLEMENTATION.md) | Task spec + isolated clone | Reference solution patch | `PLANNED` |
 | 6 | [06 Code Safety & Isolation](engines/06_CODE_SAFETY_ISOLATION.md) | Isolated workspace + patch | Scoped safety & container isolation guarantees | `PLANNED` |

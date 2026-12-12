@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from typing import Literal
@@ -10,6 +11,12 @@ import click
 from rich.console import Console
 from rich.table import Table
 
+from repoforge.assess.engine import run_assessment
+from repoforge.assess.models import ASSESSMENT_VERSION
+from repoforge.assess.reporter import ASSESS_MANIFEST_ENGINE
+from repoforge.assess.reporter import ASSESS_REPORT_PREFIX
+from repoforge.assess.reporter import write_assessment_json_manifests
+from repoforge.assess.reporter import write_assessment_markdown_report
 from repoforge.demand.engine import discover_demand
 from repoforge.demand.models import CollectionMode
 from repoforge.demand.reporter import DEMAND_MANIFEST_ENGINE
@@ -377,4 +384,286 @@ def discover_command(
     table.add_row("Review-Required JSON", str(res_rev))
     table.add_row("Rejected JSON", str(res_rej))
     table.add_row("Demand Report", str(res_rep))
+    console.print(table)
+
+
+def _collect_protected_demand_evidence(workspace_root: Path) -> list[Path]:
+    """Collect canonical Intel, Demand, and prior-version Assessment evidence that assess must never overwrite."""
+    protected: list[Path] = []
+    repo_idx = workspace_root / "artifacts" / "repo_index.json"
+    if repo_idx.exists():
+        protected.append(repo_idx)
+    artifacts_dir = workspace_root / "artifacts"
+    if artifacts_dir.is_dir():
+        for child in sorted(artifacts_dir.iterdir()):
+            if child.is_dir() and child.name.startswith("demand"):
+                for item in sorted(child.glob("*.json")):
+                    protected.append(item)
+            elif child.is_dir() and child.name in {"assessment", "assessment_accepted"}:
+                for item in sorted(child.glob("*.json")):
+                    try:
+                        data = json.loads(item.read_text(encoding="utf-8"))
+                        meta_ver = str(data.get("metadata", {}).get("assessment_version", ""))
+                        if meta_ver and meta_ver != ASSESSMENT_VERSION:
+                            protected.append(item)
+                    except (OSError, json.JSONDecodeError, AttributeError):
+                        protected.append(item)
+    reports_dir = workspace_root / "reports"
+    if reports_dir.is_dir():
+        for item in sorted(reports_dir.glob("demand*.md")):
+            protected.append(item)
+        for name in ("novelty_feasibility_report.md", "novelty_feasibility_accepted.md"):
+            cand = reports_dir / name
+            if cand.exists():
+                try:
+                    head_txt = cand.read_text(encoding="utf-8", errors="replace")[:1200]
+                    if f"**Assessment Engine**: `{ASSESSMENT_VERSION}`" not in head_txt:
+                        protected.append(cand)
+                except OSError:
+                    protected.append(cand)
+    return protected
+
+
+@main.command("assess")
+@click.option(
+    "--repo",
+    "repo_path",
+    required=True,
+    type=click.Path(path_type=Path),
+    help="Path to the target Git repository root.",
+)
+@click.option(
+    "--expected-head",
+    default=None,
+    type=str,
+    help="Optional 40-char expected Git HEAD commit SHA.",
+)
+@click.option(
+    "--repo-index",
+    "repo_index_path",
+    default=None,
+    type=click.Path(path_type=Path),
+    help="Optional path to an existing RepoIndex JSON artifact.",
+)
+@click.option(
+    "--snapshot",
+    "snapshot_paths",
+    multiple=True,
+    type=click.Path(path_type=Path),
+    help="Repeatable path to a verified GitHub snapshot JSON.",
+)
+@click.option(
+    "--candidates",
+    "candidate_paths",
+    multiple=True,
+    type=click.Path(path_type=Path),
+    help="Repeatable path to a candidates.json manifest.",
+)
+@click.option(
+    "--review-required",
+    "review_paths",
+    multiple=True,
+    type=click.Path(path_type=Path),
+    help="Repeatable path to a demand review_required.json manifest.",
+)
+@click.option(
+    "--include-review-required",
+    is_flag=True,
+    default=False,
+    help="Also evaluate requirements from --review-required manifests.",
+)
+@click.option(
+    "--novelty-out",
+    default=Path("artifacts/assessment/novelty_assessments.json"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+    help="Output path for novelty_assessments.json.",
+)
+@click.option(
+    "--feasibility-out",
+    default=Path("artifacts/assessment/feasibility_assessments.json"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+    help="Output path for feasibility_assessments.json.",
+)
+@click.option(
+    "--impact-out",
+    default=Path("artifacts/assessment/impact_analysis.json"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+    help="Output path for impact_analysis.json.",
+)
+@click.option(
+    "--eligible-out",
+    default=Path("artifacts/assessment/eligible_candidates.json"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+    help="Output path for eligible_candidates.json.",
+)
+@click.option(
+    "--review-out",
+    default=Path("artifacts/assessment/review_required.json"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+    help="Output path for assessment review_required.json.",
+)
+@click.option(
+    "--excluded-out",
+    default=Path("artifacts/assessment/excluded_candidates.json"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+    help="Output path for excluded_candidates.json.",
+)
+@click.option(
+    "--report",
+    "report_path",
+    default=Path("reports/novelty_feasibility_report.md"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+    help="Output path for novelty_feasibility_report.md.",
+)
+@click.option(
+    "--allow-custom-output-dir",
+    is_flag=True,
+    default=False,
+    help="Allow writing outputs outside 'artifacts/' and 'reports/' (safety guards remain active).",
+)
+def assess_command(
+    repo_path: Path,
+    expected_head: str | None,
+    repo_index_path: Path | None,
+    snapshot_paths: tuple[Path, ...],
+    candidate_paths: tuple[Path, ...],
+    review_paths: tuple[Path, ...],
+    include_review_required: bool,
+    novelty_out: Path,
+    feasibility_out: Path,
+    impact_out: Path,
+    eligible_out: Path,
+    review_out: Path,
+    excluded_out: Path,
+    report_path: Path,
+    allow_custom_output_dir: bool,
+) -> None:
+    """Assess candidate novelty, static feasibility, diversity, and eligibility."""
+    try:
+        resolved_repo = validate_repo_directory(repo_path)
+        before_snapshot, _ = capture_git_snapshot(resolved_repo)
+
+        output_specs = [
+            OutputDestinationSpec(
+                path=novelty_out,
+                label="novelty assessments JSON",
+                kind="json",
+                expected_engines=(ASSESS_MANIFEST_ENGINE,),
+            ),
+            OutputDestinationSpec(
+                path=feasibility_out,
+                label="feasibility assessments JSON",
+                kind="json",
+                expected_engines=(ASSESS_MANIFEST_ENGINE,),
+            ),
+            OutputDestinationSpec(
+                path=impact_out,
+                label="impact analysis JSON",
+                kind="json",
+                expected_engines=(ASSESS_MANIFEST_ENGINE,),
+            ),
+            OutputDestinationSpec(
+                path=eligible_out,
+                label="eligible candidates JSON",
+                kind="json",
+                expected_engines=(ASSESS_MANIFEST_ENGINE,),
+            ),
+            OutputDestinationSpec(
+                path=review_out,
+                label="assessment review-required JSON",
+                kind="json",
+                expected_engines=(ASSESS_MANIFEST_ENGINE,),
+            ),
+            OutputDestinationSpec(
+                path=excluded_out,
+                label="excluded candidates JSON",
+                kind="json",
+                expected_engines=(ASSESS_MANIFEST_ENGINE,),
+            ),
+            OutputDestinationSpec(
+                path=report_path,
+                label="novelty & feasibility Markdown report",
+                kind="markdown",
+                expected_md_prefixes=(ASSESS_REPORT_PREFIX,),
+            ),
+        ]
+
+        protected_inputs = [
+            *_collect_protected_demand_evidence(Path.cwd()),
+            *([repo_index_path] if repo_index_path is not None else []),
+            *snapshot_paths,
+            *candidate_paths,
+            *review_paths,
+        ]
+        resolved_outputs = validate_output_path_set(
+            output_specs,
+            repo_root=resolved_repo,
+            workspace_root=Path.cwd(),
+            allow_custom_output_dir=allow_custom_output_dir,
+            protected_input_paths=protected_inputs,
+        )
+
+        result = run_assessment(
+            resolved_repo,
+            expected_head=expected_head,
+            repo_index_path=repo_index_path,
+            snapshot_paths=snapshot_paths,
+            candidate_manifest_paths=candidate_paths,
+            review_manifest_paths=review_paths,
+            include_review_required=include_review_required,
+        )
+
+        (
+            res_nov,
+            res_feas,
+            res_imp,
+            res_elig,
+            res_rev,
+            res_excl,
+            res_rep,
+        ) = resolved_outputs
+
+        write_assessment_json_manifests(
+            result,
+            novelty_out=res_nov,
+            feasibility_out=res_feas,
+            impact_out=res_imp,
+            eligible_out=res_elig,
+            review_out=res_rev,
+            excluded_out=res_excl,
+        )
+        write_assessment_markdown_report(result, res_rep)
+
+        post_integrity = verify_post_write_integrity(
+            resolved_repo,
+            before_snapshot,
+            expected_head=expected_head,
+        )
+    except RepoForgeError as exc:
+        click.echo(f"Error: {exc}", err=True)
+        sys.exit(1)
+    except OSError as exc:
+        click.echo(f"Error: Filesystem failure during assessment: {exc}", err=True)
+        sys.exit(1)
+
+    m = result.eligible_manifest.metadata
+    s = result.eligible_manifest.summary
+    table = Table(title=f"RepoForge Assess v1 — {m.owner}/{m.repo}")
+    table.add_column("Metric", style="cyan")
+    table.add_column("Value", style="green")
+    table.add_row("Baseline HEAD", post_integrity.after.head_sha)
+    table.add_row("Integrity Verified", str(post_integrity.verified))
+    table.add_row("Unique Candidates", str(s.total_unique_candidates))
+    table.add_row("Cross-Snapshot Merged", str(s.cross_snapshot_duplicates_merged))
+    table.add_row("Eligible", str(s.eligible_count))
+    table.add_row("Review Required", str(s.review_required_count))
+    table.add_row("Excluded", str(s.excluded_count))
+    table.add_row("Novelty Report", str(res_rep))
     console.print(table)

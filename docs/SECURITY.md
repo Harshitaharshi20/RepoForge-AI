@@ -37,7 +37,17 @@ Implemented in [repoforge/demand/github_client.py](../repoforge/demand/github_cl
 
 ---
 
-## 3. Security Boundaries & Limitations
+## 3. Implemented Phase 3 Assessment Security Controls (`IMPLEMENTED`, `VERIFIED`)
+
+Implemented in [repoforge/assess/provenance.py](../repoforge/assess/provenance.py), [repoforge/assess/baseline_reader.py](../repoforge/assess/baseline_reader.py), and [repoforge/cli.py](../repoforge/cli.py):
+- **Raw-Snapshot & Provenance Cross-Verification**: Self-reported `snapshot_fingerprint` fields in `candidates.json`/`review_required.json` are never trusted alone; every candidate is verified against an explicitly loaded, fingerprint-verified `GitHubSnapshot` raw issue record (`owner`, `repo`, `issue_number`, title, body, labels, state, URL). Duplicate canonical identities inside a single manifest are rejected with `ProvenanceValidationError` (while cross-snapshot deduplication preserves contributing provenance).
+- **RepoIndex Hash Cross-Check**: `load_and_verify_repo_index` checks `integrity.verified == True`, `integrity.after.head_sha == baseline_head_sha`, `tracked_file_count`, `integrity.after.file_hashes`, and `summary.total_source_files` against the live clean baseline snapshot, rejecting stale or inconsistent index files.
+- **Strictly Bounded Read-Only File Inspection**: `baseline_reader.py` reads only eligible Git-tracked files (`filter_eligible_tracked_files`) passing `resolve_path_safely` containment and `is_reparse_or_symlink` rejection, capped at `MAX_INSPECT_FILE_BYTES = 524288` (`512 KiB`) and `MAX_INSPECT_FILES = 2000`, and propagates any skipped files into `incomplete_inspection_warnings`. Target modules are parsed via `ast` and never imported, `eval()`ed, `exec()`ed, or executed.
+- **Preserved Evidence Overwrite Guard**: `assess` automatically adds all explicit inputs plus canonical existing `artifacts/repo_index.json`, `artifacts/demand*/*.json`, `reports/demand*.md`, and prior-version Phase 3 `1.0.0` evidence (`artifacts/assessment/*.json`, `artifacts/assessment_accepted/*.json`, `reports/novelty_feasibility_report.md`, `reports/novelty_feasibility_accepted.md`) to `protected_input_paths` in `validate_output_path_set`.
+
+---
+
+## 4. Security Boundaries & Limitations
 
 - Application-level path, symlink, junction, and Git integrity checks are **not** complete OS-level filesystem sandboxing.
 - Isolated execution in containers/branches is planned for Engines 05–06 (`PLANNED`).

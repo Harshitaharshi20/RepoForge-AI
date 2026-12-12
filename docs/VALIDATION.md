@@ -14,7 +14,7 @@
 ## 2. RepoForge Automated & Live Integration Verification (`VERIFIED`)
 
 - **Automated Test Suite** (`.\.venv\Scripts\python.exe -m pytest -rs`):
-  - **44 automated tests passed** (Phase 1 `intel` + safety hardening + Phase 2 & 2.1 `demand` mocked Issues/Search API, adaptive classification, 3-way routing, replay, and input/output guard tests)
+  - **54 automated tests passed** (Phase 1 `intel` + safety hardening + Phase 2 & 2.1 `demand` + Phase 3 & 3.1 `assess` structural evidence hardening, negative regression suite, and Click read-only integration tests)
   - **2 Windows privilege/sandbox tests skipped** (`test_reject_output_via_junction_or_symlink` due to `Access is denied` on `mklink /J` in sandbox, and `test_os_symlink_and_broken_symlink_handled_safely` due to `WinError 1314`; both paths are exercised deterministically via mocked and Git `120000` tests)
 - **Engine 01 CLI Run Against `target/click`** (`python -m repoforge analyze --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`):
   - Exit code `0`, `integrity.verified == true`
@@ -38,12 +38,19 @@
   - 3-way disposition breakdown: `accepted: 3` (`#2771`, `#742`, `#3022`), `review_required: 15`, `rejected: 58`.
   - Offline sandbox replay (`--from-snapshot artifacts/demand_search_open/github_snapshot.json`) succeeded without network access and produced byte-identical SHA-256 digests across `github_snapshot.json` (`56F40FCB...`), `candidates.json` (`D8FC81D9...`), `review_required.json` (`D6409266...`), `rejected.json` (`F1DDB59F...`), and `reports/demand_search_open.md` (`9512B22B...`).
 - **Mocked Search API Contract Tests**: Verified offline for multi-page pagination, `is:issue` query binding, conflicting qualifiers, 1,000-result cap, and rate limits.
+- **Engine 03 Phase 3 v1.0.0 Preserved Evidence (`artifacts/assessment_accepted/` & `artifacts/assessment/`)**:
+  - Original v1.0.0 baseline outputs remain preserved and SHA-256 unchanged (`33DEDD8A...`, `9775525A...`, etc.) prior to v1.1.0 structural evidence hardening (`4` combined-pool `eligible` before removing phrase-based promotion & unrecognized-API clarity gaps).
+- **Engine 03 Phase 3.1 Structural Evidence Hardening (`1.1.0`, `artifacts/assessment_accepted_v1_1/` & `artifacts/assessment_v1_1/`)**:
+  - **Accepted-only (`7` unique candidates)**: `1` `eligible` (`#3022`), `6` `review_required`, `0` `excluded`; two consecutive CLI runs produced byte-identical SHA-256 digests (`95FD8EC7...`, `6E1F980E...`, `387829CA...`, `15BCB945...`, `A82D2F1F...`, `DD440E18...`, `E541A2E3...`).
+  - **Combined-pool (`24` unique candidates)**: `2` `eligible` (`#3022`, `#2683`), `17` `review_required` (including `#2679` for placement ambiguity, `#742` for missing settled API identifier, `#2771` & `#2881` & `#2992` & `#1428` surfaced with structural AST/guard/dict/context evidence), `5` `excluded` (`#3822` `already_implemented`, `#2917`, `#3077`, `#3081`, `#3406`); two consecutive CLI runs produced byte-identical SHA-256 digests (`0974EC2D...`, `84029FCF...`, `1C642EBC...`, `32522996...`, `12A237F5...`, `92659319...`, `A3FD9583...`).
+  - Target `target/click` working tree clean (`cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`), and all preserved Phase 1, Phase 2, and Phase 3 v1.0.0 evidence remained byte-identical.
 
 ---
 
 ## 3. Unverified Items (`NOT_VERIFIED`)
 
+- **Runtime verification of eligible candidates (`runtime_verified=false`)**: Phase 3 feasibility is a static estimate only; compiling/testing candidate solutions is `NOT_VERIFIED` until Engines 05–08.
 - **Live Search API multi-page / `>1,000`-result cap behavior**: Live `pallets/click` `state=open` returned `76` total issues in `1` page (`per_page=100`); multi-page live Search pagination and `1,000`-result cap cutoff were verified via mocks only (`NOT_VERIFIED` live).
 - **Measured ground-truth classification accuracy**: Precision/recall against a human-annotated benchmark dataset is `NOT_VERIFIED` (heuristic confidence scores are not calibrated probabilities).
 - **Fresh PEP 517 package build/install**: `pip install -e ".[dev]"` / wheel build in a clean environment is `NOT_VERIFIED` because `setuptools` is not installed in the offline workspace `.venv`.
-- **Phase 3–9 validations**: Not yet implemented or executed (`PLANNED`).
+- **Phase 4–9 validations**: Not yet implemented or executed (`PLANNED`).

@@ -37,10 +37,15 @@
 
 ---
 
-## Phase 3: Novelty & Feasibility Engine (`PLANNED`)
+## Phase 3: Novelty & Feasibility Engine + 3.1 Structural Hardening (`IMPLEMENTED`, `VERIFIED`)
 
-- Cross-check `candidates.json` against `RepoIndex`, changelogs, and codebase symbols.
-- Transition `novelty_status` and `feasibility_status` from `"pending"` to evidence-backed verdicts.
+- **Deliverable**: `repoforge.assess` (`schema_version = "1.1.0"`, `assessment_version = "1.1.0"`) + `python -m repoforge assess`
+- **Scope**:
+  - Cross-verified demand manifests against raw `GitHubSnapshot` issues (`provenance.py`, rejecting intra-manifest duplicates) and live-verified `RepoIndex` file hashes (`baseline_head_sha`)
+  - Canonical `(owner, repo, issue_number)` multi-snapshot deduplication and conflict detection
+  - Strictly read-only bounded full-body AST inspection (`baseline_reader.py`: calls, dict keys, formatting placeholders, context managers, branches, rejection guards, attribute assigns, slice targets) with incomplete-inspection propagation
+  - Non-phrase-based evidence novelty (`novel`, `partially_implemented`, `already_implemented`, `uncertain`), generic static feasibility (`runtime_verified=false`), separation of `example_parameters` vs `unresolved_design_choices`, feature scope separation, 7-axis task diversity, and 3-way eligibility routing without forced quotas
+  - Verified on `target/click` accepted-only (`7` → `1` eligible) and combined (`24` → `2` eligible, `#3822` `already_implemented` excluded; `#2679`, `#742`, `#2771`, `#2881`, `#2992`, `#1428` structurally verified and routed to `review_required`) with byte-identical replay and archived `1.0.0` evidence protection
 
 ---
 

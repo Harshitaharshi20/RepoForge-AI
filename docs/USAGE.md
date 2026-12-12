@@ -59,3 +59,41 @@ Discover developer feature demand from GitHub issues or replay deterministically
 | `--allow-custom-output-dir` | `False` | Allow outputs outside `artifacts/` and `reports/` (safety guards remain active) |
 
 See [02_DEMAND_MINING.md](engines/02_DEMAND_MINING.md).
+
+---
+
+## 3. Implemented Command: `assess` (`IMPLEMENTED`, `VERIFIED`)
+
+Verify novelty, static feasibility, feature scope, diversity, and 3-way eligibility against a pinned baseline without mutating or executing target code:
+
+```powershell
+# Accepted-only pool into isolated assessment directory
+.\.venv\Scripts\python.exe -m repoforge assess --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 --repo-index artifacts/repo_index.json --snapshot artifacts/demand/github_snapshot.json --snapshot artifacts/demand_search_open/github_snapshot.json --candidates artifacts/demand_v2_1/candidates.json --candidates artifacts/demand_search_open/candidates.json --novelty-out artifacts/assessment_accepted/novelty_assessments.json --feasibility-out artifacts/assessment_accepted/feasibility_assessments.json --impact-out artifacts/assessment_accepted/impact_analysis.json --eligible-out artifacts/assessment_accepted/eligible_candidates.json --review-out artifacts/assessment_accepted/review_required.json --excluded-out artifacts/assessment_accepted/excluded_candidates.json --report reports/novelty_feasibility_accepted.md
+
+# Combined accepted + review-required pool into default outputs
+.\.venv\Scripts\python.exe -m repoforge assess --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 --repo-index artifacts/repo_index.json --snapshot artifacts/demand/github_snapshot.json --snapshot artifacts/demand_search_open/github_snapshot.json --candidates artifacts/demand_v2_1/candidates.json --candidates artifacts/demand_search_open/candidates.json --review-required artifacts/demand_v2_1/review_required.json --review-required artifacts/demand_search_open/review_required.json --include-review-required
+```
+
+### Options
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `--repo PATH` | Required | Path to target Git repository worktree root |
+| `--expected-head SHA` | `None` | 40-char hex commit SHA enforced pre/post verification |
+| `--repo-index PATH` | `None` | Optional existing `RepoIndex` JSON (rebuilt read-only if omitted) |
+| `--snapshot PATH` | Required (repeatable) | Verified `GitHubSnapshot` JSON used to cross-verify raw issues |
+| `--candidates PATH` | Repeatable | Phase 2 `candidates.json` manifest(s) |
+| `--review-required PATH` | Repeatable | Phase 2 `review_required.json` manifest(s) |
+| `--include-review-required` | `False` | Also assess requirements from `--review-required` manifests |
+| `--novelty-out PATH` | `artifacts/assessment/novelty_assessments.json` | Novelty assessments JSON output |
+| `--feasibility-out PATH` | `artifacts/assessment/feasibility_assessments.json` | Static feasibility & scope JSON output |
+| `--impact-out PATH` | `artifacts/assessment/impact_analysis.json` | Source impact & diversity relationships JSON output |
+| `--eligible-out PATH` | `artifacts/assessment/eligible_candidates.json` | Diversity-ranked eligible candidates JSON output |
+| `--review-out PATH` | `artifacts/assessment/review_required.json` | Conditional/uncertain review-required JSON output |
+| `--excluded-out PATH` | `artifacts/assessment/excluded_candidates.json` | Already-implemented / non-feature excluded JSON output |
+| `--report PATH` | `reports/novelty_feasibility_report.md` | Markdown assessment report output |
+| `--allow-custom-output-dir` | `False` | Allow outputs outside `artifacts/` and `reports/` |
+
+- Preserves `artifacts/repo_index.json`, `artifacts/demand*/*.json`, `reports/demand*.md`, and archived Phase 3 `1.0.0` evidence automatically against accidental overwrites when running `assess`. Use dedicated `--*-out` paths such as `artifacts/assessment_v1_1/` when comparing runs.
+
+See [03_NOVELTY_FEASIBILITY.md](engines/03_NOVELTY_FEASIBILITY.md).

@@ -22,7 +22,7 @@ RepoForgeAI/
 ├── repoforge/
 │   ├── __init__.py           # Package version (0.1.0)
 │   ├── __main__.py           # `python -m repoforge` entry point
-│   ├── cli.py                # Click CLI (`analyze` IMPLEMENTED; `discover` PROPOSED)
+│   ├── cli.py                # Click CLI (`analyze`, `discover`, `assess` IMPLEMENTED)
 │   ├── intel/                # Engine 01 (IMPLEMENTED, VERIFIED)
 │   │   ├── ast_indexer.py
 │   │   ├── config_parser.py
@@ -33,7 +33,26 @@ RepoForgeAI/
 │   │   ├── output_guard.py
 │   │   ├── reporter.py
 │   │   └── test_mapper.py
-│   └── demand/               # Engine 02 (PROPOSED — directory does not exist yet)
+│   ├── demand/               # Engine 02 (IMPLEMENTED, VERIFIED)
+│   │   ├── classifier.py
+│   │   ├── deduplicator.py
+│   │   ├── engine.py
+│   │   ├── errors.py
+│   │   ├── github_client.py
+│   │   ├── models.py
+│   │   ├── remote.py
+│   │   ├── reporter.py
+│   │   └── scorer.py
+│   └── assess/               # Engine 03 (IMPLEMENTED, VERIFIED)
+│       ├── baseline_reader.py
+│       ├── diversity.py
+│       ├── engine.py
+│       ├── errors.py
+│       ├── feasibility.py
+│       ├── models.py
+│       ├── novelty.py
+│       ├── provenance.py
+│       └── reporter.py
 ├── tests/                    # Automated unit & integration tests (IMPLEMENTED)
 ├── docs/                     # Documentation system (engines, ADRs, Mermaid sources)
 ├── target/click/             # Pinned Click 8.5.1 read-only target checkout
@@ -54,10 +73,19 @@ RepoForgeAI/
 5. **`test_mapper.py`**: Classifies tracked test files (`pytest`, `conftest`, `typing_check`, `helper`) and derives heuristic `TestTargetMapping` entries.
 6. **`engine.py` & `reporter.py`**: Coordinates pre/post integrity checks and writes deterministic JSON and Markdown outputs atomically (`tempfile` + `os.replace`).
 
-### Planned Layers (`PROPOSED` / `PLANNED`)
+### Implemented Layer: `repoforge.demand` (`IMPLEMENTED`, `VERIFIED`)
 
-- **`repoforge.demand`** (`PROPOSED`): GitHub REST collector, offline snapshot store, deterministic classifier, deduplicator, and scorer.
-- **Engines 03–09** (`PLANNED`): Novelty/feasibility, task synthesis, isolated reference solver, safety/isolation sandbox, test generator, verification runner, and Harbor packager.
+- Resolves GitHub remotes, runs bounded Issues and Search API collection or `--from-snapshot` replay, applies multi-signal `2.1.0` classification with 3-way routing (`candidates.json`, `review_required.json`, `rejected.json`), detects duplicate links, and scores transparently.
+
+### Implemented Layer: `repoforge.assess` (`IMPLEMENTED`, `VERIFIED`)
+
+1. **`provenance.py`**: Verifies `RepoIndex`, `CandidateManifest`, and `ReviewRequiredManifest` records against authentic raw `GitHubSnapshot` entries, deduplicates canonically across snapshots, and flags conflicting snapshot records.
+2. **`baseline_reader.py`**: Reads eligible tracked `.py`, test, typing, changelog, and doc files within containment and size/count bounds without executing or importing target code.
+3. **`novelty.py`, `feasibility.py`, `diversity.py`, `engine.py`, `reporter.py`**: Extract structured requirements, evaluate evidence-backed novelty, static feasibility, feature scope, and 7-axis task diversity, and write 6 deterministic JSON manifests plus `novelty_feasibility_report.md` atomically.
+
+### Planned Layers (`PLANNED`)
+
+- **Engines 04–09** (`PLANNED`): Task synthesis, isolated reference solver, safety/isolation sandbox, test generator, verification runner, and Harbor packager.
 
 ---
 

@@ -1,7 +1,7 @@
 # Innodata AI Hackathon — Track 1 Requirements
 
 **Track**: Innodata AI Hackathon — Track 1: Coding Task Factory  
-**Status**: `IN_PROGRESS` (Stage 1 of 10 complete)
+**Status**: `IN_PROGRESS` (Stages 1–3 complete)
 
 ---
 
@@ -10,8 +10,8 @@
 | # | Requirement | Mapping | Status |
 | --- | --- | --- | --- |
 | 1 | Repository intelligence | [01_REPOSITORY_INTELLIGENCE.md](engines/01_REPOSITORY_INTELLIGENCE.md) | `IMPLEMENTED`, `VERIFIED` |
-| 2 | Developer demand mining | [02_DEMAND_MINING.md](engines/02_DEMAND_MINING.md) | `PROPOSED` |
-| 3 | Novelty and feasibility verification | [03_NOVELTY_FEASIBILITY.md](engines/03_NOVELTY_FEASIBILITY.md) | `PLANNED` |
+| 2 | Developer demand mining | [02_DEMAND_MINING.md](engines/02_DEMAND_MINING.md) | `IMPLEMENTED`, `VERIFIED` |
+| 3 | Novelty and feasibility verification | [03_NOVELTY_FEASIBILITY.md](engines/03_NOVELTY_FEASIBILITY.md) | `IMPLEMENTED`, `VERIFIED` |
 | 4 | Structured coding task generation | [04_TASK_GENERATION.md](engines/04_TASK_GENERATION.md) | `PLANNED` |
 | 5 | Isolated reference implementation | [05_REFERENCE_IMPLEMENTATION.md](engines/05_REFERENCE_IMPLEMENTATION.md) | `PLANNED` |
 | 6 | Independent test generation | [07_TEST_GENERATION.md](engines/07_TEST_GENERATION.md) | `PLANNED` |

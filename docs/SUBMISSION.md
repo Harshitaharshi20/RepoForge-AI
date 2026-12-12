@@ -9,8 +9,8 @@
 | Deliverable | Target | Status |
 | --- | --- | --- |
 | Engine 01: Repository Intelligence v1 | `repoforge.intel` + `artifacts/repo_index.json` | `IMPLEMENTED`, `VERIFIED` |
-| Engine 02: Developer Demand Mining v1 | `repoforge.demand` + `artifacts/demand/*.json` | `PROPOSED` |
-| Engine 03: Novelty & Feasibility | Verified non-duplicate novel feature candidates | `PLANNED` |
+| Engine 02: Developer Demand Mining v1 | `repoforge.demand` + `artifacts/demand*/*.json` | `IMPLEMENTED`, `VERIFIED` |
+| Engine 03: Novelty & Feasibility | `repoforge.assess` + `artifacts/assessment*/*.json` | `IMPLEMENTED`, `VERIFIED` |
 | Engine 04–06: Task Spec, Isolated Reference & Safety | Scoped task specs + isolated reference patches | `PLANNED` |
 | Engine 07–08: Tests, Regression & Mutation Validation | Fail-before / pass-after + mutation checks | `PLANNED` |
 | Engine 09: Harbor Packaging | Harbor-compatible bundles | `PLANNED` |

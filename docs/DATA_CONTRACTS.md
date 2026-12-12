@@ -40,10 +40,30 @@ Defined in [repoforge/demand/models.py](../repoforge/demand/models.py) and [02_D
 
 ---
 
-## 3. Downstream Contracts (Engines 03–09 — `PLANNED`)
+## 3. Engine 03 Contracts (`IMPLEMENTED`, `VERIFIED`)
 
-- **Engine 03**: `FeasibilityReport` / updated candidate verdicts (`novelty_status`, `feasibility_status`, repository evidence).
+Defined in [repoforge/assess/models.py](../repoforge/assess/models.py) and [03_NOVELTY_FEASIBILITY.md](engines/03_NOVELTY_FEASIBILITY.md). As of Phase 3.1 Structural Evidence Hardening, all six JSON manifests share `schema_version = "1.1.0"`, `assessment_version = "1.1.0"`, `assessment_strategy = "deterministic-structural-novelty-feasibility-v1.1"`, `engine = "repoforge-assess-v1"`, `AssessmentMetadata` (`config_fingerprint`, `baseline_head_sha`, `source_snapshot_fingerprints`, `incomplete_inspection_warnings`), and reconciled `AssessmentSummary` (`eligible_count + review_required_count + excluded_count == total_unique_candidates`), with zero wall-clock timestamps or absolute machine-specific paths:
+
+- **v1.1.0 Structural Fields & Compatibility**:
+  - `NoveltyEvidence` adds `observed_behavior`, `relationship_to_request` (`implements_requested | missing_in_target | explicitly_blocks | contradicts_request | related_partial | constraint_conflict | uncorroborated_reference`), `uncertainty_note`, `is_docstring_constraint`, and `constraint_subject`.
+  - `RequirementAnalysis` separates `example_parameters` from `requested_parameters` and adds `requested_placeholders` and `unresolved_design_choices`.
+  - Preserved Phase 3 `1.0.0` manifests under `artifacts/assessment/` and `artifacts/assessment_accepted/` remain untouched and schema-versioned (`1.0.0`); Phase 2.1 `CandidateManifest` / `ReviewRequiredManifest` (`2.1.0`) inputs remain backward-compatible.
+
+| Artifact | Primary Payload Models | Deterministic Across Replay? | Key Contract Guarantees |
+| --- | --- | --- | --- |
+| `artifacts/assessment_v1_1/novelty_assessments.json` | `RequirementAnalysis`, `NoveltyAssessment` | **Yes** | Decomposes `directly_stated` vs `inferred_suggestion` behaviors; separates `example_parameters`; records structured `NoveltyEvidence` AST/guard/constraint relations & `incomplete_inspection_warnings` |
+| `artifacts/assessment_v1_1/feasibility_assessments.json` | `FeasibilityAssessment`, `CompatibilityRisk`, `TestabilityAssessment` | **Yes** | Evaluates `feasibility_status`, separates `feature_scope`, preserves ambiguity penalties with recognized APIs, always sets `runtime_verified = false` |
+| `artifacts/assessment_v1_1/impact_analysis.json` | `SourceImpactAssessment`, `DiversityProfile`, `DiversityRelationship` | **Yes** | Records affected modules/symbols/tests and distinguishes `behavioral_overlap` from `shared_infrastructure_only` |
+| `artifacts/assessment_v1_1/eligible_candidates.json` | `EligibilityDecision` (`outcome = "eligible"`) | **Yes** | Only validated-provenance, novel, feasible feature candidates; assigned greedy `diversity_rank` |
+| `artifacts/assessment_v1_1/review_required.json` | `EligibilityDecision` (`outcome = "review_required"`) | **Yes** | Routes conditional, uncertain, conflicting-snapshot, and partial-implementation candidates for review |
+| `artifacts/assessment_v1_1/excluded_candidates.json` | `EligibilityDecision` (`outcome = "excluded"`) | **Yes** | Excludes `already_implemented`, `infeasible`, and non-feature (`bug_fix`, `documentation`, `maintenance`) items |
+| `reports/novelty_feasibility_v1_1.md` | `# Novelty & Feasibility Assessment Report v1` | **Yes** | Summarizes provenance, disposition distributions, incomplete inspection warnings, diversity rankings, and compatibility risks |
+
+---
+
+## 4. Downstream Contracts (Engines 04–09 — `PLANNED`)
+
 - **Engine 04**: `TaskSpecification` (problem statement, constraints, acceptance criteria, pinned baseline SHA).
 - **Engine 05–06**: `ReferencePatchBundle` (isolated patch diff + safety scan).
 - **Engine 07–08**: `ValidationReport` (fail-before / pass-after / mutation checks).
-- **Engine 09**: Harbor task directory bundle (`task.yaml` / Dockerfile / tests / solution).
+- **Engine 09**: Harbor task directory bundle (`task.yaml` / Dockerfile / tests / solution; exact fields `NOT_VERIFIED` pending official specs).
