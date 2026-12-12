@@ -677,6 +677,38 @@ class TaskValidationReport(BaseModel):
     )
 
 
+class ProviderFailureDiagnostic(BaseModel):
+    """Bounded, credential-redacted diagnostic record for failed AI provider calls."""
+
+    schema_version: str = SCHEMA_VERSION
+    engine: Literal["repoforge-generate-v1"] = GENERATOR_ENGINE_MARKER
+    failure_category: Literal[
+        "output_truncated",
+        "safety_blocked",
+        "missing_candidate",
+        "missing_finish_reason",
+        "unexpected_finish_reason",
+        "empty_response",
+        "malformed_json",
+        "invalid_response_structure",
+        "oversized_response",
+        "http_error",
+        "transport_error",
+    ]
+    model_id: str
+    provider_id: str
+    max_output_tokens: int
+    finish_reason: str | None = None
+    response_incomplete: bool = False
+    token_usage: dict[str, int] = Field(default_factory=dict)
+    attempts: int = 1
+    latency_ms: int = 0
+    response_fingerprint: str | None = None
+    redacted_raw_response_excerpt: str | None = None
+    error_message: str
+    runtime_verified: Literal[False] = False
+
+
 class ProviderExecutionMetadata(BaseModel):
     """Run-specific execution metadata separated from canonical deterministic task content."""
 
@@ -684,6 +716,8 @@ class ProviderExecutionMetadata(BaseModel):
     latency_ms: int = 0
     token_usage: dict[str, int] = Field(default_factory=dict)
     attempts: int = 1
+    finish_reason: str | None = None
+    response_incomplete: bool = False
     source_replay_path: str | None = None
     mode_label: Literal["mock", "replay", "live"] = "mock"
 

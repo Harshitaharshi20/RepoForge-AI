@@ -34,11 +34,16 @@ from repoforge.generate.engine import compute_generation_id
 from repoforge.generate.engine import generate_task_specification
 from repoforge.generate.engine import prepare_generation_context
 from repoforge.generate.errors import GenerationInputError
+from repoforge.generate.errors import ProviderError
+from repoforge.generate.providers import DEFAULT_MAX_OUTPUT_TOKENS
 from repoforge.generate.providers import DEFAULT_TIMEOUT_SECONDS
 from repoforge.generate.providers import GeminiHTTPProvider
+from repoforge.generate.providers import MAX_ALLOWED_OUTPUT_TOKENS
 from repoforge.generate.providers import MockProvider
 from repoforge.generate.providers import ReplayProvider
+from repoforge.generate.providers import validate_max_output_tokens
 from repoforge.generate.reporter import validate_task_package_paths
+from repoforge.generate.reporter import write_failed_generation_diagnostic
 from repoforge.generate.reporter import write_task_package_staged
 from repoforge.intel.engine import analyze_repository
 from repoforge.intel.engine import verify_post_write_integrity
@@ -862,6 +867,14 @@ def _collect_protected_phase1_to_3_evidence(workspace_root: Path) -> list[Path]:
     help="Maximum UTF-8 JSON HTTP request payload size in bytes.",
 )
 @click.option(
+    "--max-output-tokens",
+    "max_output_tokens",
+    default=DEFAULT_MAX_OUTPUT_TOKENS,
+    show_default=True,
+    type=int,
+    help=f"Maximum output tokens requested from the model (1..{MAX_ALLOWED_OUTPUT_TOKENS}).",
+)
+@click.option(
     "--timeout",
     "timeout_seconds",
     default=DEFAULT_TIMEOUT_SECONDS,
@@ -898,11 +911,17 @@ def generate_command(
     max_chars: int,
     max_prompt_chars: int,
     max_request_bytes: int,
+    max_output_tokens: int,
     timeout_seconds: float,
     allow_custom_output_dir: bool,
 ) -> None:
     """Generate a validated Phase 4 task specification package from verified Phase 3 evidence."""
+    resolved_repo: Path | None = None
+    context = None
+    generation_id: str | None = None
+    protected_inputs: list[Path] = []
     try:
+        validate_max_output_tokens(max_output_tokens)
         resolved_mode = provider_name.lower() if provider_name else None
         if resolved_mode is None:
             if replay_from_path is not None:
@@ -969,6 +988,7 @@ def generate_command(
             prompt_version=context.prompt_version,
             provider_id=provider.provider_id,
             model_id=provider.model_id,
+            max_output_tokens=max_output_tokens,
         )
         package_dir = output_root / context.task_id / generation_id
         protected_inputs = [
@@ -1011,6 +1031,7 @@ def generate_command(
             max_chars=max_chars,
             max_prompt_chars=max_prompt_chars,
             max_request_bytes=max_request_bytes,
+            max_output_tokens=max_output_tokens,
             timeout_seconds=timeout_seconds,
             prepared=prepared,
         )
@@ -1021,6 +1042,29 @@ def generate_command(
             before_snapshot,
             expected_head=expected_head,
         )
+    except ProviderError as exc:
+        if (
+            exc.diagnostic is not None
+            and resolved_repo is not None
+            and context is not None
+            and generation_id is not None
+        ):
+            try:
+                diag_path = write_failed_generation_diagnostic(
+                    exc.diagnostic,
+                    output_root=output_root,
+                    task_id=context.task_id,
+                    generation_id=generation_id,
+                    repo_root=resolved_repo,
+                    workspace_root=Path.cwd(),
+                    allow_custom_output_dir=allow_custom_output_dir,
+                    protected_input_paths=protected_inputs,
+                )
+                click.echo(f"Failure diagnostic written to: {diag_path}", err=True)
+            except RepoForgeError:
+                pass
+        click.echo(f"Error: {exc}", err=True)
+        sys.exit(1)
     except RepoForgeError as exc:
         click.echo(f"Error: {exc}", err=True)
         sys.exit(1)

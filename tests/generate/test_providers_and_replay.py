@@ -90,6 +90,7 @@ def test_gemini_mocked_http_retries_timeout_oversized_and_redaction(
         envelope = {
             "candidates": [
                 {
+                    "finishReason": "STOP",
                     "content": {
                         "parts": [
                             {

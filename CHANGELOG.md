@@ -4,6 +4,16 @@ All notable changes to RepoForge AI are documented in this file.
 
 ## [Unreleased]
 
+### Added (`IMPLEMENTED`, `VERIFIED` offline) — Phase 4.4.4.1 Gemini Output Budget & Response Diagnostics
+- **Configurable Bounded Output Budget (`providers.py`, `engine.py`, `cli.py`, `__init__.py`)**:
+  - Kept `DEFAULT_MAX_OUTPUT_TOKENS = 4096` backward compatibility and added `--max-output-tokens` (`1..16384`, `MAX_ALLOWED_OUTPUT_TOKENS = 16384`, validated via `validate_max_output_tokens`) forwarded to Gemini `generationConfig.maxOutputTokens`.
+  - Bound `max_output_tokens` into `compute_generation_id(...)`, `GenerationMetadata.generation_config`, and `ReplayProvider` mismatch verification (`ReplayMismatchError`) while keeping historical `1.0.0`/`1.1.0` `inspect_historical_package()` readability intact.
+- **Pre-Parse Gemini Completion Validation & Redacted Failure Diagnostics (`providers.py`, `models.py`, `errors.py`, `reporter.py`, `cli.py`)**:
+  - Inspected `promptFeedback.blockReason`, `candidates`, `finishReason` (`STOP`, `MAX_TOKENS`, `SAFETY`/`RECITATION`/policy blocks, missing, unexpected), and `usageMetadata` (including `thoughtsTokenCount`) strictly *before* calling `json.loads(...)`.
+  - Refused automatic retries and JSON repair on truncated, safety-blocked, or malformed responses; attached sanitized `ProviderFailureDiagnostic` to `ProviderError` and persisted bounded failure JSON atomically to `<output_root>/_failed_diagnostics/<task-id>/<generation-id>.failure.json` without creating `COMPLETE.json`.
+- **Offline Regression Tests & Preflight (`tests/generate/test_phase4_4_gemini_budget_diagnostics.py`)**:
+  - Added 9 mocked/unit tests (`test_phase4_4_gemini_budget_diagnostics.py`) and updated `test_providers_and_replay.py` complete-response fixture (`"finishReason": "STOP"`); full suite verified **`89 passed, 2 skipped`** in `181.41s`; offline `8192`-token preflight confirmed (`generation_id=6f5003194b94`, `60,479` HTTP bytes).
+
 ### Added (`IMPLEMENTED`, `VERIFIED` offline) — Phase 4.3 Stable Behavioral Contracts & Generation Hardening (`1.2.0`)
 - **Stable Behavioral Contracts & Non-Positional Approval Binding (`models.py`, `provenance.py`, `validator.py`)**:
   - Bumped `SCHEMA_VERSION = "1.2.0"`, `GENERATOR_VERSION = "1.2.0"`, and `PROMPT_VERSION = "gen-prompt-v1.2.0"`.

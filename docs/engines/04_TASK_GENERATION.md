@@ -9,7 +9,7 @@ Transform verified novel, feasible feature candidates from Engine 03 into schema
 ## 3. Inputs
 - Clean Git target checkout (`--repo`, `--expected-head`)
 - Verified `RepoIndex` (`artifacts/repo_index.json`), verified `GitHubSnapshot`(s), Phase 3.1 manifests (`eligible_candidates.json`, `novelty_assessments.json`, `feasibility_assessments.json`, `impact_analysis.json`, optional `review_required.json`), optional Phase 2 demand manifests (`--demand-manifest`), and optional versioned human approval (`--design-decisions`)
-- Provider selection (`--provider [mock|replay|gemini]`, explicit `--replay-from` or `--mock-response`, `--model`, `--allow-live`)
+- Provider selection (`--provider [mock|replay|gemini]`, explicit `--replay-from` or `--mock-response`, `--model`, `--max-output-tokens`, `--allow-live`)
 
 ## 4. Outputs
 Staged package under `artifacts/tasks/<task-id>/<generation-id>/` published atomically with final completion marker `COMPLETE.json`:
@@ -43,7 +43,7 @@ Staged package under `artifacts/tasks/<task-id>/<generation-id>/` published atom
 4. Run deterministic validation + quality gate (`apply_quality_gate`) + post-write target Git integrity check, then stage and publish `COMPLETE.json`.
 
 ## 10. Failure Handling
-- Typed `GenerationError` subclasses (`GenerationInputError`, `GenerationProvenanceError`, `ContextBuildError`, `ProviderError`, `TaskValidationError`, `ReplayMismatchError`) cleanly handle tampered inputs, timeouts, unsafe redirects, secret leaks, malformed JSON, and fingerprint drift.
+- Typed `GenerationError` subclasses (`GenerationInputError`, `GenerationProvenanceError`, `ContextBuildError`, `ProviderError`, `TaskValidationError`, `ReplayMismatchError`) cleanly handle invalid `--max-output-tokens`, tampered inputs, timeouts, unsafe redirects, secret leaks, malformed JSON, `MAX_TOKENS` output truncation, safety blocks, missing/unexpected `finishReason`, and fingerprint drift. Failed provider calls inspect `finishReason`/`usageMetadata`/`promptFeedback` before JSON parsing, never auto-retry truncated/malformed/safety-blocked responses, never create `COMPLETE.json`, and persist bounded credential-redacted `ProviderFailureDiagnostic` JSON under `<output_root>/_failed_diagnostics/`.
 
 ## 11. Security Considerations
 - No tool execution for model; issue text & baseline snippets wrapped in `<UNTRUSTED_*>` tags; `GEMINI_API_KEY` read only at call time via header (`x-goog-api-key`), blocked from URLs/redirects, and redacted from exceptions & saved `redacted_raw_response`; post-generation path/line/symbol validation rejects hallucinations.

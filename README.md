@@ -79,7 +79,7 @@ Options: `--repo`, `--out` (default `artifacts/repo_index.json`), `--report` (de
 .\.venv\Scripts\python.exe -m repoforge generate --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 --candidate-id cand-pallets-click-3022 --snapshot artifacts/demand_search_open/github_snapshot.json --provider gemini --model <MODEL_ID> --allow-live
 ```
 
-Options: `--design-decisions`, `--max-chars` (default `32000`), `--max-prompt-chars` (default `58000`), `--max-request-bytes` (default `64000`), `--mock-response`, `--replay-from`, `--allow-live`, `--output-root`, `--allow-custom-output-dir`. See [docs/USAGE.md](docs/USAGE.md).
+Options: `--design-decisions`, `--max-chars` (default `32000`), `--max-prompt-chars` (default `58000`), `--max-request-bytes` (default `64000`), `--max-output-tokens` (default `4096`, max `16384`), `--mock-response`, `--replay-from`, `--allow-live`, `--output-root`, `--allow-custom-output-dir`. See [docs/USAGE.md](docs/USAGE.md).
 
 ---
 

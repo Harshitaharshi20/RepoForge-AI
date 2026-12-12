@@ -9,6 +9,7 @@ import tempfile
 
 from repoforge.generate.models import GenerationResult
 from repoforge.generate.models import PackageCompletionMarker
+from repoforge.generate.models import ProviderFailureDiagnostic
 from repoforge.intel.output_guard import OutputDestinationSpec
 from repoforge.intel.output_guard import validate_output_path_set
 from repoforge.intel.reporter import atomic_write_text
@@ -295,3 +296,37 @@ def write_task_package_staged(
         if staging_dir.exists():
             shutil.rmtree(staging_dir, ignore_errors=True)
         raise
+
+
+def write_failed_generation_diagnostic(
+    diagnostic: ProviderFailureDiagnostic,
+    *,
+    output_root: Path,
+    task_id: str,
+    generation_id: str,
+    repo_root: Path,
+    workspace_root: Path,
+    allow_custom_output_dir: bool,
+    protected_input_paths: list[Path],
+) -> Path:
+    """Persist bounded sanitized provider failure diagnostics separately from completed task packages."""
+    diag_path = output_root / "_failed_diagnostics" / task_id / f"{generation_id}.failure.json"
+    specs = [
+        OutputDestinationSpec(
+            path=diag_path,
+            label="failure_diagnostic.json",
+            kind="json",
+            expected_engines=(GENERATE_ENGINE_MARKER,),
+        )
+    ]
+    resolved = validate_output_path_set(
+        specs,
+        repo_root=repo_root,
+        workspace_root=workspace_root,
+        allow_custom_output_dir=allow_custom_output_dir,
+        protected_input_paths=protected_input_paths,
+    )
+    target = resolved[0]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write_text(target, diagnostic.model_dump_json(indent=2) + "\n")
+    return target

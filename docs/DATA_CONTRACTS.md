@@ -73,8 +73,9 @@ Defined in [repoforge/generate/models.py](../repoforge/generate/models.py), [rep
 | `test_plan.json` | `TestPlanArtifact`, `TestScenarioPlan`, `ConstraintVerificationPlan` | **Yes** | Independent unit/CLI tests plus `static_check` / `diff_inspection` verification plans for architectural/scope constraints |
 | `evidence.json` | `EvidenceArtifact`, `ContextEvidenceItem` | **Yes** | Records `EV-*` coordinates, `excerpt_fingerprint` SHA-256s (omitted from model prompts), `assessment_constraints`, `truncated_items`, and `unresolved_calls` |
 | `validation.json` | `TaskValidationReport` | **Yes** | Reports `structural_valid`, `reference_valid`, `excerpt_integrity_valid`, `scope_valid`, `structural_traceability_valid`, `human_authorization_valid`, `planned_verification_valid`, `unconnected_evidence_ids`, `contract_coverage_matrix`, and disclaimers |
-| `generation_metadata.json` | `GenerationMetadata`, `ProviderExecutionMetadata` | Canonical fields **Yes**; `execution_metadata` separates run telemetry | Records `schema_version`, `generator_version`, `prompt_version`, `serialized_prompt_chars`, `serialized_request_bytes`, `context_fingerprint`, `input_artifact_fingerprints`, redacted raw response & `recorded_response_fingerprint` |
-| `COMPLETE.json` | `PackageCompletionMarker` | **Yes** | Written atomically last so interrupted writes never look complete |
+| `generation_metadata.json` | `GenerationMetadata`, `ProviderExecutionMetadata` | Canonical fields **Yes**; `execution_metadata` separates run telemetry | Records `schema_version`, `generator_version`, `prompt_version`, `generation_config["max_output_tokens"]`, `serialized_prompt_chars`, `serialized_request_bytes`, `context_fingerprint`, `input_artifact_fingerprints`, `finish_reason`, `response_incomplete`, redacted raw response & `recorded_response_fingerprint` |
+| `COMPLETE.json` | `PackageCompletionMarker` | **Yes** | Written atomically last so interrupted writes never look complete; never written on provider failure |
+| `_failed_diagnostics/<task-id>/<generation-id>.failure.json` | `ProviderFailureDiagnostic` | Telemetry / Error record | Separate sanitized diagnostic for failed provider calls (`failure_category`, `max_output_tokens`, `finish_reason`, `response_incomplete`, `token_usage`, `response_fingerprint`, redacted excerpt; never contains credentials or `COMPLETE.json`) |
 
 ---
 

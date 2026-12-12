@@ -37,6 +37,7 @@ from repoforge.generate.providers import DEFAULT_TIMEOUT_SECONDS
 from repoforge.generate.providers import GeminiHTTPProvider
 from repoforge.generate.providers import GenerationRequest
 from repoforge.generate.providers import ReplayProvider
+from repoforge.generate.providers import validate_max_output_tokens
 from repoforge.generate.reporter import render_instruction_markdown
 from repoforge.generate.validator import validate_generated_draft
 from repoforge.intel.git_inspector import capture_git_snapshot
@@ -54,8 +55,9 @@ def compute_generation_id(
     prompt_version: str,
     provider_id: str,
     model_id: str,
+    max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
 ) -> str:
-    """Compute a stable generation identifier bound to baseline, inputs, prompt, and model."""
+    """Compute a stable generation identifier bound to baseline, inputs, prompt, model, and output budget."""
     digest = compute_sha256_canonical(
         {
             "task_id": task_id,
@@ -67,6 +69,7 @@ def compute_generation_id(
             "specification_revision": SPEC_REVISION,
             "provider_id": provider_id,
             "model_id": model_id,
+            "max_output_tokens": max_output_tokens,
         }
     )
     return digest[:12]
@@ -157,6 +160,7 @@ def generate_task_specification(
     prepared: tuple | None = None,
 ) -> GenerationResult:
     """Execute Phase 4 Task Specification generation, validation, quality gate, and integrity check."""
+    validate_max_output_tokens(max_output_tokens)
     if prepared is not None:
         resolved_repo, before_snapshot, verified, context = prepared
     else:
@@ -209,6 +213,7 @@ def generate_task_specification(
         prompt_version=context.prompt_version,
         provider_id=provider.provider_id,
         model_id=provider.model_id,
+        max_output_tokens=max_output_tokens,
     )
 
     system_prompt, user_prompt = build_generation_prompts(context)
@@ -398,6 +403,8 @@ def generate_task_specification(
             latency_ms=response.latency_ms,
             token_usage=response.token_usage,
             attempts=response.attempts,
+            finish_reason=response.finish_reason,
+            response_incomplete=response.response_incomplete,
             source_replay_path=response.source_replay_path,
             mode_label=response.mode_label,
         ),

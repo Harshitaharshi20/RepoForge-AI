@@ -24,6 +24,10 @@ class ContextBuildError(GenerationError):
 class ProviderError(GenerationError):
     """Raised when an AI provider call fails, times out, violates host/redirect policy, or returns invalid JSON."""
 
+    def __init__(self, message: str, *, diagnostic: object | None = None) -> None:
+        super().__init__(message)
+        self.diagnostic = diagnostic
+
 
 class RetryableProviderError(ProviderError):
     """Transient provider error eligible for bounded retries (429/5xx/network timeout)."""
