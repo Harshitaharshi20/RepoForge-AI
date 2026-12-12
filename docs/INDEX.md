@@ -3,7 +3,7 @@
 **Project**: RepoForge AI — Demand-to-Verified Coding Task Factory  
 **Tagline**: *From real developer problems to verified, regression-safe coding challenges.*  
 **Core Principle**: *AI proposes. RepoForge verifies. Developers remain in control.*  
-**Current Checkpoint**: `9e65aeb` (+ Phase 3 uncommitted awaiting review)
+**Current Checkpoint**: `b98e999` (+ uncommitted Phase 4 / 4.3 `1.2.0` AI Task Specification Generator awaiting review)
 
 ---
 
@@ -66,7 +66,7 @@
 | 01 | [01_REPOSITORY_INTELLIGENCE.md](engines/01_REPOSITORY_INTELLIGENCE.md) | `IMPLEMENTED`, `VERIFIED` |
 | 02 | [02_DEMAND_MINING.md](engines/02_DEMAND_MINING.md) | `IMPLEMENTED`, `VERIFIED` |
 | 03 | [03_NOVELTY_FEASIBILITY.md](engines/03_NOVELTY_FEASIBILITY.md) | `IMPLEMENTED`, `VERIFIED` |
-| 04 | [04_TASK_GENERATION.md](engines/04_TASK_GENERATION.md) | `PLANNED` |
+| 04 | [04_TASK_GENERATION.md](engines/04_TASK_GENERATION.md) | `IMPLEMENTED`, `VERIFIED` (offline mock, replay & mocked HTTP) |
 | 05 | [05_REFERENCE_IMPLEMENTATION.md](engines/05_REFERENCE_IMPLEMENTATION.md) | `PLANNED` |
 | 06 | [06_CODE_SAFETY_ISOLATION.md](engines/06_CODE_SAFETY_ISOLATION.md) | `PLANNED` |
 | 07 | [07_TEST_GENERATION.md](engines/07_TEST_GENERATION.md) | `PLANNED` |
@@ -78,7 +78,7 @@
 ## Architecture Decision Records & Diagrams
 
 - ADR Index: [DECISIONS.md](DECISIONS.md)
-- Existing ADRs (`IMPLEMENTED` / `VERIFIED`): `adr/ADR-0001` through `adr/ADR-0008`, `adr/ADR-0011`, `adr/ADR-0012`
+- Existing ADRs (`IMPLEMENTED` / `VERIFIED`): `adr/ADR-0001` through `adr/ADR-0008`, `adr/ADR-0011`, `adr/ADR-0012`, `adr/ADR-0013`, `adr/ADR-0014`
 - Proposed ADRs (`PROPOSED`): `adr/ADR-0009`, `adr/ADR-0010`
 - Mermaid Diagram Sources:
   - [system_architecture.mmd](assets/system_architecture.mmd)

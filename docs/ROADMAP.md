@@ -49,16 +49,16 @@
 
 ---
 
-## Phase 4: Task Generation & Isolated Reference Pipeline (`PLANNED`)
+## Phase 4: AI Task Specification Generator & 4.3 Contract Hardening (`IMPLEMENTED`, `VERIFIED` offline)
 
-- **Engine 04**: Structured coding task generation (non-bug-fix feature specs).
-- **Engine 05**: Isolated reference implementation (branched/containerized, never in `target/`).
-- **Engine 06**: Code safety & isolation enforcement.
+- **Engine 04 (`1.2.0`)**: `repoforge.generate` + `python -m repoforge generate` (`schema_version="1.2.0"`, `generator_version="1.2.0"`, `prompt_version="gen-prompt-v1.2.0"`, `MockProvider`, strict version-bound `ReplayProvider` + `inspect_historical_package()`, stdlib `GeminiHTTPProvider`, immutable `StableContractClause` non-positional contracts, multi-decision `human_decision_ids`, deterministic `ContractCoverageMatrix`, AC → scenario & non-test `ConstraintVerificationPlan` validation, compact prompts with `--max-prompt-chars` / `--max-request-bytes`, and preserved legacy `1.0.0`/`1.1.0` packages). Phase 4.3 offline verification (`81 passed, 1 skipped` manual check), Phase 4.4.1 migration review (`click_3022_v2_proposed.json`), and Phase 4.4.2 human-authorized active contract activation (`click_3022_v2.json`, offline preflight `60,479` HTTP bytes) are complete (`runtime_verified=false`; live `1.2.0` Gemini API execution not yet run).
 
 ---
 
-## Phase 5: Independent Testing, Verification & Harbor Packaging (`PLANNED`)
+## Phase 5: Reference Implementation, Testing & Harbor Packaging (`PLANNED`)
 
+- **Engine 05**: Isolated reference implementation (branched/containerized, never in `target/`).
+- **Engine 06**: Code safety & isolation enforcement.
 - **Engine 07**: Independent feature & regression test generation.
 - **Engine 08**: Baseline-fail / patch-pass verification + mutation/anti-cheating checks.
 - **Engine 09**: Harbor-compatible task bundle packaging for at least 5 validated feature tasks.

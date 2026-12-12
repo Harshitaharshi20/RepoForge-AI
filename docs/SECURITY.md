@@ -47,7 +47,16 @@ Implemented in [repoforge/assess/provenance.py](../repoforge/assess/provenance.p
 
 ---
 
-## 4. Security Boundaries & Limitations
+## 4. Implemented Phase 4 Task Generation Security Controls (`IMPLEMENTED`, `VERIFIED` offline)
+
+Implemented in [repoforge/generate/provenance.py](../repoforge/generate/provenance.py), [context_builder.py](../repoforge/generate/context_builder.py), [prompt_builder.py](../repoforge/generate/prompt_builder.py), [providers.py](../repoforge/generate/providers.py), [validator.py](../repoforge/generate/validator.py), [gate.py](../repoforge/generate/gate.py), and [reporter.py](../repoforge/generate/reporter.py):
+- **Provider Isolation & Host/Credential Controls**: `generate` never defaults to a paid/network provider and requires explicit `--provider gemini --model ... --allow-live`. `GeminiHTTPProvider` restricts URLs strictly to `https://generativelanguage.googleapis.com`, rejects HTTP redirects (`_StrictNoRedirectHandler`), reads `GEMINI_API_KEY` from the environment at call time via `x-goog-api-key` headers (never in URLs or persisted artifacts), enforces response size/token and serialized request byte caps (`--max-request-bytes`), and scrubs leaked tokens/Bearer values via JSON-safe `_redact_provider_text`.
+- **Untrusted Context, Immutable Contracts & Anti-Injection**: Issue text and tracked code/test excerpts are wrapped in `<UNTRUSTED_GITHUB_ISSUE>` / `<UNTRUSTED_BASELINE_EVIDENCE>` after control-char stripping, omitting internal `excerpt_fingerprint` hashes from model-facing text with zero tool-execution access. `StableContractClause` contracts (`1.2.0`) are frozen, revision/fingerprint-verified, require non-empty `authorized_scope`, never allow keyword overlap or model outputs to self-approve or silently expand legacy `1.0.0`/`1.1.0` positional `applies_to_requirement_ids`, fail closed on cross-version replay (`ReplayMismatchError`), and route missing/partial/conflicting coverage or redundant confirmation assumptions through deterministic quality gating (`runtime_verified=false`).
+- **Evidence Preservation & Staged Writes**: `generate` protects all Phase 1–3 files and `artifacts/demand*` / `artifacts/assessment*` directories, refuses overwriting existing completed packages, and stages writes atomically with `COMPLETE.json` written last.
+
+---
+
+## 5. Security Boundaries & Limitations
 
 - Application-level path, symlink, junction, and Git integrity checks are **not** complete OS-level filesystem sandboxing.
 - Isolated execution in containers/branches is planned for Engines 05–06 (`PLANNED`).

@@ -22,7 +22,7 @@ RepoForgeAI/
 ├── repoforge/
 │   ├── __init__.py           # Package version (0.1.0)
 │   ├── __main__.py           # `python -m repoforge` entry point
-│   ├── cli.py                # Click CLI (`analyze`, `discover`, `assess` IMPLEMENTED)
+│   ├── cli.py                # Click CLI (`analyze`, `discover`, `assess`, `generate` IMPLEMENTED)
 │   ├── intel/                # Engine 01 (IMPLEMENTED, VERIFIED)
 │   │   ├── ast_indexer.py
 │   │   ├── config_parser.py
@@ -43,16 +43,27 @@ RepoForgeAI/
 │   │   ├── remote.py
 │   │   ├── reporter.py
 │   │   └── scorer.py
-│   └── assess/               # Engine 03 (IMPLEMENTED, VERIFIED)
-│       ├── baseline_reader.py
-│       ├── diversity.py
+│   ├── assess/               # Engine 03 (IMPLEMENTED, VERIFIED)
+│   │   ├── baseline_reader.py
+│   │   ├── diversity.py
+│   │   ├── engine.py
+│   │   ├── errors.py
+│   │   ├── feasibility.py
+│   │   ├── models.py
+│   │   ├── novelty.py
+│   │   ├── provenance.py
+│   │   └── reporter.py
+│   └── generate/             # Engine 04 (IMPLEMENTED, VERIFIED offline)
+│       ├── context_builder.py
 │       ├── engine.py
 │       ├── errors.py
-│       ├── feasibility.py
+│       ├── gate.py
 │       ├── models.py
-│       ├── novelty.py
+│       ├── prompt_builder.py
 │       ├── provenance.py
-│       └── reporter.py
+│       ├── providers.py
+│       ├── reporter.py
+│       └── validator.py
 ├── tests/                    # Automated unit & integration tests (IMPLEMENTED)
 ├── docs/                     # Documentation system (engines, ADRs, Mermaid sources)
 ├── target/click/             # Pinned Click 8.5.1 read-only target checkout
@@ -83,9 +94,15 @@ RepoForgeAI/
 2. **`baseline_reader.py`**: Reads eligible tracked `.py`, test, typing, changelog, and doc files within containment and size/count bounds without executing or importing target code.
 3. **`novelty.py`, `feasibility.py`, `diversity.py`, `engine.py`, `reporter.py`**: Extract structured requirements, evaluate evidence-backed novelty, static feasibility, feature scope, and 7-axis task diversity, and write 6 deterministic JSON manifests plus `novelty_feasibility_report.md` atomically.
 
+### Implemented Layer: `repoforge.generate` (`IMPLEMENTED`, `VERIFIED` offline)
+
+1. **`provenance.py` & `context_builder.py`**: Cross-verifies Phase 1–3 inputs against raw snapshots and live Git HEAD, converts verified human inputs into frozen `StableContractClause` contracts (keeping legacy `1.0.0`/`1.1.0` positional scope strict without silent broadening), forwards non-empty `assessment_constraints`, and extracts bounded safe tracked source/test excerpts (`EV-*` IDs & SHA-256 excerpt hashes) without executing target code.
+2. **`prompt_builder.py` & `providers.py`**: Serializes compact versioned untrusted-data prompts (`gen-prompt-v1.2.0`, stripping redundant schema `title` annotations, omitting internal `excerpt_fingerprint` hashes, and enforcing `--max-prompt-chars` / `--max-request-bytes`) and dispatches through `AIProvider` (`MockProvider`, strict version-bound `ReplayProvider` + read-only `inspect_historical_package()`, or stdlib `GeminiHTTPProvider`).
+3. **`coverage.py`, `validator.py`, `gate.py`, `engine.py`, `reporter.py`**: Validates schema (`1.2.0`), tracked paths/lines/symbols, connected `evidence_ids_used`, excerpt hashes, 4-category provenance, AC → `TestScenarioPlan` consistency, `StructuredConstraintBinding` → `ConstraintVerificationPlan` linkage, assumption/question overlap, and deterministic `ContractCoverageMatrix`; enforces 3-way quality gating (`approved_for_test_generation | review_required | rejected`, `runtime_verified=false`); and writes staged packages under `artifacts/tasks/<task-id>/<generation-id>/` with final `COMPLETE.json`.
+
 ### Planned Layers (`PLANNED`)
 
-- **Engines 04–09** (`PLANNED`): Task synthesis, isolated reference solver, safety/isolation sandbox, test generator, verification runner, and Harbor packager.
+- **Engines 05–09** (`PLANNED`): Isolated reference solver, safety/isolation sandbox, test generator, verification runner, and Harbor packager.
 
 ---
 

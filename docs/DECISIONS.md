@@ -27,3 +27,5 @@ This document indexes all Architecture Decision Records (ADRs) under `docs/adr/`
 | ADR-0010 | Human-Controlled Git Operations | `PROPOSED` | [ADR-0010](adr/ADR-0010-human-controlled-git-operations.md) |
 | ADR-0011 | Adaptive Multi-Signal Classification and Three-Way Disposition Routing | `IMPLEMENTED`, `VERIFIED` | [ADR-0011](adr/ADR-0011-adaptive-classification-and-three-way-routing.md) |
 | ADR-0012 | Static Evidence-Backed Novelty, Feasibility, and Diversity Assessment | `IMPLEMENTED`, `VERIFIED` | [ADR-0012](adr/ADR-0012-novelty-and-feasibility-assessment.md) |
+| ADR-0013 | Provider-Independent AI Task Specification Generation and Deterministic Replay | `IMPLEMENTED`, `VERIFIED` offline (`mock`, `replay`, mocked HTTP) | [ADR-0013](adr/ADR-0013-ai-task-specification-generation-and-replay.md) |
+| ADR-0014 | Stable Behavioral Contracts, Non-Positional Approval Binding, and Coverage Matrix | `IMPLEMENTED`, `VERIFIED` offline (`1.2.0` coverage, non-positional contracts, prompt budgets, cross-version guards) | [ADR-0014](adr/ADR-0014-stable-behavioral-contracts-and-approval-coverage.md) |

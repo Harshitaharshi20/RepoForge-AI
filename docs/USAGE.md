@@ -97,3 +97,24 @@ Verify novelty, static feasibility, feature scope, diversity, and 3-way eligibil
 - Preserves `artifacts/repo_index.json`, `artifacts/demand*/*.json`, `reports/demand*.md`, and archived Phase 3 `1.0.0` evidence automatically against accidental overwrites when running `assess`. Use dedicated `--*-out` paths such as `artifacts/assessment_v1_1/` when comparing runs.
 
 See [03_NOVELTY_FEASIBILITY.md](engines/03_NOVELTY_FEASIBILITY.md).
+
+---
+
+## 4. Task Specification Generation (`generate` — `IMPLEMENTED`, `VERIFIED` offline)
+
+```powershell
+# Offline mock task generation (e.g., #3022 case study)
+.\.venv\Scripts\python.exe -m repoforge generate --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 --candidate-id cand-pallets-click-3022 --snapshot artifacts/demand_search_open/github_snapshot.json --demand-manifest artifacts/demand_search_open/candidates.json --provider mock --mock-response <MOCK_DRAFT_JSON>
+
+# Deterministic offline replay from recorded generation_metadata.json
+.\.venv\Scripts\python.exe -m repoforge generate --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 --candidate-id cand-pallets-click-3022 --snapshot artifacts/demand_search_open/github_snapshot.json --demand-manifest artifacts/demand_search_open/candidates.json --replay-from artifacts/tasks/task-pallets-click-3022/<generation-id>/generation_metadata.json --output-root artifacts/tasks_replay
+
+# Live Gemini API generation (requires GEMINI_API_KEY env var and explicit --allow-live)
+.\.venv\Scripts\python.exe -m repoforge generate --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 --candidate-id cand-pallets-click-3022 --snapshot artifacts/demand_search_open/github_snapshot.json --provider gemini --model <MODEL_ID> --allow-live
+```
+
+- Outputs staged packages under `artifacts/tasks/<task-id>/<generation-id>/` (`task_spec.json`, `instruction.md`, `acceptance_criteria.json`, `test_plan.json`, `evidence.json`, `generation_metadata.json`, `validation.json`, and final `COMPLETE.json`; `schema_version = "1.2.0"`).
+- Supports `--review-required` + `--include-review-required`, `--design-decisions <HumanDesignDecisionsFile>`, and explicit prompt/request budgets (`--max-chars`, `--max-prompt-chars`, `--max-request-bytes`) while protecting all Phase 1–3 evidence against accidental overwrite.
+- `ReplayProvider` enforces exact `(schema_version, generator_version, prompt_version)` equality across generations; use Python helper `repoforge.generate.inspect_historical_package(package_dir)` for read-only verification of preserved `1.0.0`/`1.1.0` artifacts and `propose_v1_2_contract_migration(...)` for unapproved contract migration previews.
+
+See [04_TASK_GENERATION.md](engines/04_TASK_GENERATION.md).

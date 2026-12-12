@@ -12,7 +12,8 @@ RepoForge AI transforms real developer feature requests into repository-grounded
 - **Engine 01 — Repository Intelligence v1**: `IMPLEMENTED`, `VERIFIED`
 - **Engine 02 — Developer Demand Mining v1 (Phase 2 & 2.1)**: `IMPLEMENTED`, `VERIFIED` (Issues API & Search API bounded live `pallets/click` runs, adaptive classifier `2.1.0`, 3-way routing with `review_required.json`, and byte-identical offline replay verified — specification in [docs/engines/02_DEMAND_MINING.md](docs/engines/02_DEMAND_MINING.md))
 - **Engine 03 — Novelty & Feasibility Verification v1**: `IMPLEMENTED`, `VERIFIED` (raw-snapshot provenance verification, read-only AST/changelog/test inspection, diversity profiling, and Click accepted-only & combined assessments verified — specification in [docs/engines/03_NOVELTY_FEASIBILITY.md](docs/engines/03_NOVELTY_FEASIBILITY.md))
-- **Engines 04–09 — Task Gen, Isolation, Tests, Verification, Harbor**: `PLANNED`
+- **Engine 04 — AI Task Specification Generator (`1.2.0`)**: `IMPLEMENTED`, `VERIFIED` offline (`repoforge.generate` with `StableContractClause`, deterministic `ContractCoverageMatrix`, compact prompts under `--max-prompt-chars` / `--max-request-bytes`, `MockProvider`, strict version-bound `ReplayProvider` + `inspect_historical_package()`, mocked `GeminiHTTPProvider`, and preserved historical Click `#3022` packages; live `1.2.0` Gemini API requires human contract approval, `GEMINI_API_KEY`, and `--allow-live` — specification in [docs/engines/04_TASK_GENERATION.md](docs/engines/04_TASK_GENERATION.md))
+- **Engines 05–09 — Isolation, Tests, Verification, Harbor**: `PLANNED`
 
 See [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) and [docs/INDEX.md](docs/INDEX.md) for the full documentation hub.
 
@@ -67,6 +68,18 @@ Options: `--repo`, `--out` (default `artifacts/repo_index.json`), `--report` (de
 ```powershell
 .\.venv\Scripts\python.exe -m repoforge assess --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 --repo-index artifacts/repo_index.json --snapshot artifacts/demand/github_snapshot.json --snapshot artifacts/demand_search_open/github_snapshot.json --candidates artifacts/demand_v2_1/candidates.json --candidates artifacts/demand_search_open/candidates.json --review-required artifacts/demand_v2_1/review_required.json --review-required artifacts/demand_search_open/review_required.json --include-review-required --novelty-out artifacts/assessment_v1_1/novelty_assessments.json --feasibility-out artifacts/assessment_v1_1/feasibility_assessments.json --impact-out artifacts/assessment_v1_1/impact_analysis.json --eligible-out artifacts/assessment_v1_1/eligible_candidates.json --review-out artifacts/assessment_v1_1/review_required.json --excluded-out artifacts/assessment_v1_1/excluded_candidates.json --report reports/novelty_feasibility_v1_1.md
 ```
+
+### `generate` (`IMPLEMENTED`, `VERIFIED` offline — `v1.2.0`)
+
+```powershell
+# Offline replay from recorded generation_metadata.json (same schema/prompt version)
+.\.venv\Scripts\python.exe -m repoforge generate --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 --candidate-id cand-pallets-click-3022 --snapshot artifacts/demand_search_open/github_snapshot.json --replay-from artifacts/tasks/task-pallets-click-3022/<generation-id>/generation_metadata.json --output-root artifacts/tasks_replay
+
+# Live Gemini API generation (requires GEMINI_API_KEY env var and explicit --allow-live)
+.\.venv\Scripts\python.exe -m repoforge generate --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 --candidate-id cand-pallets-click-3022 --snapshot artifacts/demand_search_open/github_snapshot.json --provider gemini --model <MODEL_ID> --allow-live
+```
+
+Options: `--design-decisions`, `--max-chars` (default `32000`), `--max-prompt-chars` (default `58000`), `--max-request-bytes` (default `64000`), `--mock-response`, `--replay-from`, `--allow-live`, `--output-root`, `--allow-custom-output-dir`. See [docs/USAGE.md](docs/USAGE.md).
 
 ---
 

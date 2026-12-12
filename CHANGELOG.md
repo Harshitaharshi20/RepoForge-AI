@@ -4,6 +4,47 @@ All notable changes to RepoForge AI are documented in this file.
 
 ## [Unreleased]
 
+### Added (`IMPLEMENTED`, `VERIFIED` offline) — Phase 4.3 Stable Behavioral Contracts & Generation Hardening (`1.2.0`)
+- **Stable Behavioral Contracts & Non-Positional Approval Binding (`models.py`, `provenance.py`, `validator.py`)**:
+  - Bumped `SCHEMA_VERSION = "1.2.0"`, `GENERATOR_VERSION = "1.2.0"`, and `PROMPT_VERSION = "gen-prompt-v1.2.0"`.
+  - Introduced frozen `StableContractClause` contracts with `decision_category` (`behavioral | compatibility | implementation_constraint | scope_guard`), `required_verification_method` (`unit_test | cli_test | static_check | diff_inspection`), non-empty `authorized_scope`, `specification_revision`, and `provenance_fingerprint`, plus multi-clause `human_decision_ids`, `clause_ids`, and `resolved_by_decision_ids` bindings.
+  - Preserved strict legacy `1.0.0`/`1.1.0` digest compatibility and narrow positional `applies_to_requirement_ids` checks without silent broadening (`click_3022_v1.json` & live `82aa1a63f95d` preserved unchanged as `rejected`); added `propose_v1_2_contract_migration(...)` emitting `approval_status="proposed_migration_unapproved"`.
+- **Deterministic Contract Coverage Engine (`repoforge/generate/coverage.py`, `validator.py`, `gate.py`)**:
+  - Added deterministic `ContractClauseCoverage` matrix (`covered | partial | missing | conflicting | review_required`), AC → `TestScenarioPlan` consistency checks, non-test `StructuredConstraintBinding` / `ConstraintVerificationPlan` (`static_check`, `diff_inspection`) support, `ExplicitAssumption` & blocking `UnresolvedQuestion` overlap/contradiction detection, and connected `evidence_ids_used` tracking (`unconnected_evidence_ids`).
+  - Quality gate requires complete contract coverage, valid traceability, valid human authorization, and valid planned verification (`runtime_verified=false`).
+- **Prompt Budget, Evidence Forwarding, Cross-Version Replay & CLI (`context_builder.py`, `prompt_builder.py`, `providers.py`, `engine.py`, `reporter.py`, `cli.py`)**:
+  - Omitted `excerpt_fingerprint` from `<UNTRUSTED_BASELINE_EVIDENCE>`, serialized JSON compactly, stripped Pydantic schema `title` bloat, forwarded Phase 3 rationales/uncertainties/testability notes as `assessment_constraints`, and enforced explicit `--max-chars` (`32000`), `--max-prompt-chars` (`58000`), and `--max-request-bytes` (`64000`) without truncating human contracts or schema.
+  - Enforced strict `(schema_version, generator_version, prompt_version)` equality in `ReplayProvider` (`ReplayMismatchError`) and added read-only `inspect_historical_package(...)` for archived packages.
+- **Generic Regression Tests & Docs**:
+  - Added `tests/generate/test_phase4_3_contract_hardening.py` (`15` test functions covering `20` generic regression checks; full suite **`80 passed, 2 skipped`**).
+  - Updated project documentation (`PROJECT_STATUS.md`, `SPEC.md`, `ARCHITECTURE.md`, `DATA_CONTRACTS.md`, `PIPELINE.md`, `SECURITY.md`, `VALIDATION.md`, `USAGE.md`, `ROADMAP.md`, `04_TASK_GENERATION.md`, `DECISIONS.md`, `INDEX.md`, `README.md`, `CHANGELOG.md`) and added `ADR-0014`.
+- **Phase 4.4.1 & 4.4.2 — Click `#3022` v1.2.0 Migration Review & Human-Authorized Contract Activation (`artifacts/design_decisions/click_3022_v2.json`)**:
+  - Generated and preserved unapproved migration preview `artifacts/design_decisions/click_3022_v2_proposed.json` (`EA6BA636...`) while preserving `click_3022_v1.json` (`C35D65F3...`) and rejected live `82aa1a63f95d` (`6E0BA798...`) untouched.
+  - Activated human-authorized 11-clause `1.2.0` contract `artifacts/design_decisions/click_3022_v2.json` (`EB57F403...`, `specification_revision="1"`, `decision_set_fingerprint`: `8bc7408f9ce2728af6e4836e0850a37a377e0783ba7fa0b1aebe0f1630118098`) incorporating Clarifications A & B, recorded audit provenance in `artifacts/design_decisions/click_3022_v2_audit.json`, verified offline provenance acceptance & negative tampering/unapproved-proposal rejection, and confirmed `gemini-3.5-flash-lite` prompt preflight (`56,662` chars / `60,479` bytes; live execution not yet run, `runtime_verified=false`).
+
+### Added (`IMPLEMENTED`, `VERIFIED` offline) — Phase 4.1.4 Context Relevance & Provenance Hardening (`1.1.0`)
+- **Receiver-Aware Context Retrieval & Generic Test Ranking (`repoforge/generate/context_builder.py`)**:
+  - Replaced unqualified callee suffix matching with import/module/`self`/`cls`/annotation-aware AST resolution; recorded local/parameter receiver calls honestly in `unresolved_calls` instead of matching unrelated same-named class methods (e.g., `write()`/`flush()`).
+  - Added bounded incoming-caller, attribute-owner, and monkeypatch/attribute-assignment expansion (`monkeypatch_reference`, `attribute_owner_reference`, `incoming_caller`), deduplicated overlapping excerpts, and capped non-anchor helper windows cleanly.
+  - Added English stopword filtering, token-boundary path/stem scoring, monkeypatch-file affinity, and AST-based test-function excerpt selection instead of raw substring hits and blind file headers.
+- **Provenance & Human-Decision Scope Hardening (`models.py`, `prompt_builder.py`, `validator.py`, `gate.py`, `provenance.py`, `reporter.py`, `engine.py`)**:
+  - Added `repository_derived` as a distinct `RequirementSourceKind` (requiring verified repository `EV-*` references), bumped `SCHEMA_VERSION` & `GENERATOR_VERSION` to `"1.1.0"` and `PROMPT_VERSION` to `"gen-prompt-v1.1.0"`, and updated `task_spec`/`validation` disclaimers to distinguish excerpt matching from semantic entailment.
+  - Flagged unmentioned repository symbols inside `directly_stated` requirements for human review, strictly bound `HumanDesignDecision` approvals by `applies_to_requirement_ids` / `affected_requirements`, preserved blocking unresolved questions across partial human decisions, and exported `build_human_design_decisions_file(...)`.
+- **Generic Regression Suite & Hardened `#3022` Offline Validation**:
+  - Added `tests/generate/test_context_and_provenance_hardening.py` using synthetic non-Click (`acme/widgetpkg`) repositories (`65 passed, 2 skipped` total suite).
+  - Regenerated offline mock package `artifacts/tasks/task-pallets-click-3022/2a5f21541310/` (`30` evidence refs across `8` source files & `4` test files, `40` `unresolved_calls`, `review_required` pending human resolution of proposed benchmark choices) and verified byte-identical offline replay while preserving `a6279a2e65d2` and all Phase 1–3 evidence untouched.
+
+### Added (`IMPLEMENTED`, `VERIFIED` offline) — Phase 4 AI Task Specification Generator (`1.0.0`)
+- **Task Generation Package (`repoforge.generate`)** and `python -m repoforge generate`:
+  - Cross-verified `RepoIndex`, raw `GitHubSnapshot`s, Phase 3.1 assessment manifests (`eligible_candidates.json`, `novelty_assessments.json`, `feasibility_assessments.json`, `impact_analysis.json`), optional demand manifests, and optional versioned `HumanDesignDecisionsFile` (`provenance.py`).
+  - Added bounded safe context builder (`context_builder.py`, `32,000` chars / `8` source files / `4` test files, `EV-*` IDs & SHA-256 excerpt fingerprints, critical-omission tracking) and versioned untrusted-data prompt builder (`prompt_builder.py`, `gen-prompt-v1.0.0`).
+  - Implemented provider-independent `AIProvider` protocol (`providers.py`) with offline `MockProvider`, deterministic `ReplayProvider`, and stdlib HTTPS `GeminiHTTPProvider` (host-allowlisted, zero redirects, `GEMINI_API_KEY` read via header at call time, bounded retries/size/tokens, secret redaction).
+  - Implemented deterministic validation (`validator.py`, `extra="forbid"`, path/line/symbol/excerpt/scope/anti-patch-leak checks) and quality gate (`gate.py`, `approved_for_test_generation | review_required | rejected`, `runtime_verified=false`) plus staged atomic packaging with final `COMPLETE.json` under `artifacts/tasks/<task-id>/<generation-id>/` (`reporter.py`, clean single `\n` EOF on `instruction.md`).
+- **Tests, Documentation & Offline `#3022` Case Study**:
+  - Added `tests/generate/` covering mocked Gemini HTTP transports, replay fingerprint verification, validator/gate checks, prompt injection, and read-only Click `#3022` CLI mock/replay (`63 passed, 2 skipped` total suite).
+  - Executed offline `MockProvider` case study + deterministic replay for `cand-pallets-click-3022` (`artifacts/tasks/task-pallets-click-3022/a6279a2e65d2/` → `review_required` awaiting human resolution of `PDD-1`, `PDD-2`, `REQ-3`, `ASM-1`, `Q-1`, `Q-2`).
+  - Updated core docs (`PROJECT_STATUS.md`, `INDEX.md`, `SPEC.md`, `ARCHITECTURE.md`, `DATA_CONTRACTS.md`, `PIPELINE.md`, `SECURITY.md`, `VALIDATION.md`, `USAGE.md`, `ROADMAP.md`, `04_TASK_GENERATION.md`, `DECISIONS.md`, `README.md`, `CHANGELOG.md`) and added `ADR-0013` referencing checkpoint `b98e999`.
+
 ### Added (`IMPLEMENTED`, `VERIFIED`) — Phase 3.1 Structural Evidence Hardening (`1.1.0`)
 - **Structural Evidence & Provenance Hardening (`repoforge.assess`, `schema_version="1.1.0"`, `assessment_version="1.1.0"`)**:
   - Removed Click-tailored prose phrase promotion in `novelty.py`; prose narrative or incidental symbol matches alone now return `uncertain` without fabricating `novel`.

@@ -1,6 +1,6 @@
 # RepoForge AI — System Specification
 
-**Checkpoint**: `9e65aeb` (+ Phase 3 & Phase 3.1 Structural Evidence Hardening uncommitted awaiting review)
+**Checkpoint**: `b98e999` (+ uncommitted Phase 4 / 4.3 `1.2.0` AI Task Specification Generator awaiting review)
 **Target Repository**: `target/click` (`https://github.com/pallets/click`, Click `8.5.1`, baseline `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`)
 
 ---
@@ -24,10 +24,13 @@ RepoForge AI is a local-first, CLI-driven software engineering pipeline written 
 - **Novelty & Feasibility Engine v1** (`python -m repoforge assess`):
   - Cross-verifies candidates against authentic raw snapshots and `RepoIndex`, merges across snapshots by canonical identity, inspects tracked source/test/typing/doc/changelog files strictly read-only, evaluates behavioral novelty (`novel`, `partially_implemented`, `already_implemented`, `uncertain`), static feasibility (`feasible`, `conditional`, `infeasible`, `uncertain` with `runtime_verified=false`), feature scope, compatibility risks, diversity profiles, and 3-way eligibility under `artifacts/assessment/*.json` & `reports/novelty_feasibility_report.md`.
   - Full specification: [03_NOVELTY_FEASIBILITY.md](engines/03_NOVELTY_FEASIBILITY.md).
+- **AI Task Specification Generator Engine (`1.2.0`)** (`python -m repoforge generate`):
+  - Cross-verifies Phase 1–3 inputs, extracts bounded safe tracked source/test excerpts (`32,000` char default, receiver-aware call/attribute/monkeypatch resolution, `unresolved_calls` tracking, `EV-*` IDs & SHA-256 excerpt fingerprints omitted from model prompts, forwarded `assessment_constraints`), builds compact versioned untrusted-data prompts (`gen-prompt-v1.2.0`) under explicit `--max-prompt-chars` (`58,000`) & `--max-request-bytes` (`64,000`) limits, supports `MockProvider`, strict version-bound `ReplayProvider` (`inspect_historical_package()` for archived packages), and stdlib HTTPS `GeminiHTTPProvider`, enforces immutable `StableContractClause` approvals, deterministic `ContractCoverageMatrix`, AC → scenario & `ConstraintVerificationPlan` traceability, connected `evidence_ids_used`, assumption/question overlap detection, anti-patch-leak checks, and quality gating (`approved_for_test_generation | review_required | rejected`, `runtime_verified=false`), and writes staged task packages under `artifacts/tasks/<task-id>/<generation-id>/` with a final `COMPLETE.json` marker.
+  - Full specification: [04_TASK_GENERATION.md](engines/04_TASK_GENERATION.md).
 
 ### Future Pipeline Scope (`PLANNED`)
 
-- Engines 04–09: Task Generation, Reference Implementation, Code Safety & Isolation, Test Generation, Verification, and Harbor Packaging.
+- Engines 05–09: Reference Implementation, Code Safety & Isolation, Test Generation, Verification, and Harbor Packaging.
 
 ---
 
@@ -49,7 +52,8 @@ RepoForge AI is a local-first, CLI-driven software engineering pipeline written 
 - **Implemented CLI (`analyze`)**: `python -m repoforge analyze --repo <PATH> [--expected-head SHA] [--out PATH] [--report PATH] [--strict-syntax] [--allow-custom-output-dir]` (`IMPLEMENTED`, `VERIFIED`)
 - **Implemented CLI (`discover`)**: `python -m repoforge discover --repo <PATH> [--collection-mode issues|search] [--from-snapshot PATH] ...` (`IMPLEMENTED`, `VERIFIED`)
 - **Implemented CLI (`assess`)**: `python -m repoforge assess --repo <PATH> --snapshot PATH --candidates PATH [--review-required PATH --include-review-required] ...` (`IMPLEMENTED`, `VERIFIED`)
-- **Python API**: `repoforge.intel.analyze_repository`, `repoforge.demand.discover_demand`, `repoforge.assess.run_assessment` (`IMPLEMENTED`, `VERIFIED`)
+- **Implemented CLI (`generate`)**: `python -m repoforge generate --repo <PATH> --candidate-id ID --snapshot PATH --provider [mock|replay|gemini] ...` (`IMPLEMENTED`, `VERIFIED` offline)
+- **Python API**: `repoforge.intel.analyze_repository`, `repoforge.demand.discover_demand`, `repoforge.assess.run_assessment`, `repoforge.generate.generate_task_specification` (`IMPLEMENTED`, `VERIFIED`)
 
 ---
 

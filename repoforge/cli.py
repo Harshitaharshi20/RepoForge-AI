@@ -27,6 +27,19 @@ from repoforge.demand.reporter import write_demand_markdown_report
 from repoforge.demand.reporter import write_rejected_json
 from repoforge.demand.reporter import write_review_required_json
 from repoforge.demand.reporter import write_snapshot_json
+from repoforge.generate.context_builder import DEFAULT_MAX_CONTEXT_CHARS
+from repoforge.generate.context_builder import DEFAULT_MAX_PROMPT_CHARS
+from repoforge.generate.context_builder import DEFAULT_MAX_REQUEST_BYTES
+from repoforge.generate.engine import compute_generation_id
+from repoforge.generate.engine import generate_task_specification
+from repoforge.generate.engine import prepare_generation_context
+from repoforge.generate.errors import GenerationInputError
+from repoforge.generate.providers import DEFAULT_TIMEOUT_SECONDS
+from repoforge.generate.providers import GeminiHTTPProvider
+from repoforge.generate.providers import MockProvider
+from repoforge.generate.providers import ReplayProvider
+from repoforge.generate.reporter import validate_task_package_paths
+from repoforge.generate.reporter import write_task_package_staged
 from repoforge.intel.engine import analyze_repository
 from repoforge.intel.engine import verify_post_write_integrity
 from repoforge.intel.errors import RepoForgeError
@@ -666,4 +679,367 @@ def assess_command(
     table.add_row("Review Required", str(s.review_required_count))
     table.add_row("Excluded", str(s.excluded_count))
     table.add_row("Novelty Report", str(res_rep))
+    console.print(table)
+
+
+def _collect_protected_phase1_to_3_evidence(workspace_root: Path) -> list[Path]:
+    """Collect all Phase 1-3 artifacts and reports that generate must never overwrite."""
+    protected = list(_collect_protected_demand_evidence(workspace_root))
+    artifacts_dir = workspace_root / "artifacts"
+    if artifacts_dir.is_dir():
+        for child in sorted(artifacts_dir.iterdir()):
+            if child.is_dir() and child.name.startswith("assessment"):
+                for item in sorted(child.glob("*.json")):
+                    if item not in protected:
+                        protected.append(item)
+    reports_dir = workspace_root / "reports"
+    if reports_dir.is_dir():
+        for item in sorted(reports_dir.glob("*")):
+            if item.is_file() and item not in protected:
+                protected.append(item)
+    return protected
+
+
+@main.command("generate")
+@click.option(
+    "--repo",
+    "repo_path",
+    required=True,
+    type=click.Path(path_type=Path),
+    help="Path to the target Git repository root.",
+)
+@click.option(
+    "--expected-head",
+    default=None,
+    type=str,
+    help="Optional 40-char expected Git HEAD commit SHA.",
+)
+@click.option(
+    "--candidate-id",
+    default=None,
+    type=str,
+    help="Canonical candidate_id (e.g. cand-pallets-click-3022). Required for live generation.",
+)
+@click.option(
+    "--repo-index",
+    "repo_index_path",
+    default=Path("artifacts/repo_index.json"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+    help="Path to verified RepoIndex JSON artifact.",
+)
+@click.option(
+    "--snapshot",
+    "snapshot_paths",
+    multiple=True,
+    required=True,
+    type=click.Path(path_type=Path),
+    help="Repeatable path to a verified GitHubSnapshot JSON.",
+)
+@click.option(
+    "--eligible",
+    "eligible_path",
+    default=Path("artifacts/assessment_v1_1/eligible_candidates.json"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+    help="Path to Phase 3 eligible_candidates.json.",
+)
+@click.option(
+    "--novelty",
+    "novelty_path",
+    default=Path("artifacts/assessment_v1_1/novelty_assessments.json"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+    help="Path to Phase 3 novelty_assessments.json.",
+)
+@click.option(
+    "--feasibility",
+    "feasibility_path",
+    default=Path("artifacts/assessment_v1_1/feasibility_assessments.json"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+    help="Path to Phase 3 feasibility_assessments.json.",
+)
+@click.option(
+    "--impact",
+    "impact_path",
+    default=Path("artifacts/assessment_v1_1/impact_analysis.json"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+    help="Path to Phase 3 impact_analysis.json.",
+)
+@click.option(
+    "--review-required",
+    "review_required_path",
+    default=None,
+    type=click.Path(path_type=Path),
+    help="Optional path to Phase 3 review_required.json.",
+)
+@click.option(
+    "--include-review-required",
+    is_flag=True,
+    default=False,
+    help="Allow selecting a candidate from --review-required (remains review_required unless resolved by --design-decisions).",
+)
+@click.option(
+    "--demand-manifest",
+    "demand_manifest_paths",
+    multiple=True,
+    type=click.Path(path_type=Path),
+    help="Repeatable original Phase 2 demand manifest(s) for additional cross-verification.",
+)
+@click.option(
+    "--design-decisions",
+    "human_decisions_path",
+    default=None,
+    type=click.Path(path_type=Path),
+    help="Optional versioned HumanDesignDecisionsFile JSON binding explicit human approvals.",
+)
+@click.option(
+    "--provider",
+    "provider_name",
+    type=click.Choice(["mock", "replay", "gemini"], case_sensitive=False),
+    default=None,
+    help="AI provider backend (explicit choice required; never defaults to live API).",
+)
+@click.option(
+    "--model",
+    "model_id",
+    default=None,
+    type=str,
+    help="Model identifier (required for --provider gemini).",
+)
+@click.option(
+    "--replay-from",
+    "replay_from_path",
+    default=None,
+    type=click.Path(path_type=Path),
+    help="Path to recorded generation_metadata.json for deterministic offline replay.",
+)
+@click.option(
+    "--mock-response",
+    "mock_response_path",
+    default=None,
+    type=click.Path(path_type=Path),
+    help="Path to a JSON fixture returned verbatim by MockProvider (for offline mock runs).",
+)
+@click.option(
+    "--allow-live",
+    is_flag=True,
+    default=False,
+    help="Explicit authorization required before performing a live network API request.",
+)
+@click.option(
+    "--output-root",
+    "output_root",
+    default=Path("artifacts/tasks"),
+    show_default=True,
+    type=click.Path(path_type=Path),
+    help="Root directory for generated artifacts/tasks/<task-id>/<generation-id>/ packages.",
+)
+@click.option(
+    "--max-chars",
+    "max_chars",
+    default=DEFAULT_MAX_CONTEXT_CHARS,
+    show_default=True,
+    type=int,
+    help="Maximum characters allocated to evidence excerpts inside context.",
+)
+@click.option(
+    "--max-prompt-chars",
+    "max_prompt_chars",
+    default=DEFAULT_MAX_PROMPT_CHARS,
+    show_default=True,
+    type=int,
+    help="Maximum serialized user prompt characters.",
+)
+@click.option(
+    "--max-request-bytes",
+    "max_request_bytes",
+    default=DEFAULT_MAX_REQUEST_BYTES,
+    show_default=True,
+    type=int,
+    help="Maximum UTF-8 JSON HTTP request payload size in bytes.",
+)
+@click.option(
+    "--timeout",
+    "timeout_seconds",
+    default=DEFAULT_TIMEOUT_SECONDS,
+    show_default=True,
+    type=float,
+    help="Request timeout in seconds.",
+)
+@click.option(
+    "--allow-custom-output-dir",
+    is_flag=True,
+    default=False,
+    help="Allow writing task packages outside 'artifacts/' and 'reports/' (safety guards remain active).",
+)
+def generate_command(
+    repo_path: Path,
+    expected_head: str | None,
+    candidate_id: str | None,
+    repo_index_path: Path,
+    snapshot_paths: tuple[Path, ...],
+    eligible_path: Path,
+    novelty_path: Path,
+    feasibility_path: Path,
+    impact_path: Path,
+    review_required_path: Path | None,
+    include_review_required: bool,
+    demand_manifest_paths: tuple[Path, ...],
+    human_decisions_path: Path | None,
+    provider_name: Literal["mock", "replay", "gemini"] | None,
+    model_id: str | None,
+    replay_from_path: Path | None,
+    mock_response_path: Path | None,
+    allow_live: bool,
+    output_root: Path,
+    max_chars: int,
+    max_prompt_chars: int,
+    max_request_bytes: int,
+    timeout_seconds: float,
+    allow_custom_output_dir: bool,
+) -> None:
+    """Generate a validated Phase 4 task specification package from verified Phase 3 evidence."""
+    try:
+        resolved_mode = provider_name.lower() if provider_name else None
+        if resolved_mode is None:
+            if replay_from_path is not None:
+                resolved_mode = "replay"
+            elif mock_response_path is not None:
+                resolved_mode = "mock"
+            else:
+                raise GenerationInputError(
+                    "Specify --provider [mock|replay|gemini] explicitly (Phase 4 never defaults to a live network provider)."
+                )
+
+        if not candidate_id or not candidate_id.strip():
+            raise GenerationInputError("Explicit --candidate-id is required.")
+
+        if resolved_mode == "replay":
+            if replay_from_path is None:
+                raise GenerationInputError("--replay-from is required when --provider replay is used.")
+            provider = ReplayProvider(replay_from_path)
+        elif resolved_mode == "mock":
+            if mock_response_path is None or not mock_response_path.is_file():
+                raise GenerationInputError(
+                    "Existing --mock-response JSON file is required when --provider mock is used via CLI."
+                )
+            raw_mock_text = mock_response_path.read_text(encoding="utf-8")
+            provider = MockProvider(
+                raw_response=raw_mock_text,
+                model_id=model_id or "mock-task-spec-v1",
+            )
+        elif resolved_mode == "gemini":
+            if not allow_live:
+                raise GenerationInputError(
+                    "Refusing live Gemini API request without explicit --allow-live authorization."
+                )
+            if not model_id or not model_id.strip():
+                raise GenerationInputError("--model is required when using --provider gemini.")
+            provider = GeminiHTTPProvider(model_id=model_id)
+        else:
+            raise GenerationInputError(f"Unsupported provider '{resolved_mode}'.")
+
+        prepared = prepare_generation_context(
+            repo_path,
+            expected_head=expected_head,
+            candidate_id=candidate_id.strip(),
+            repo_index_path=repo_index_path,
+            snapshot_paths=snapshot_paths,
+            eligible_path=eligible_path,
+            novelty_path=novelty_path,
+            feasibility_path=feasibility_path,
+            impact_path=impact_path,
+            review_required_path=review_required_path,
+            include_review_required=include_review_required,
+            demand_manifest_paths=demand_manifest_paths,
+            human_decisions_path=human_decisions_path,
+            max_chars=max_chars,
+            max_prompt_chars=max_prompt_chars,
+            max_request_bytes=max_request_bytes,
+        )
+        resolved_repo, before_snapshot, verified, context = prepared
+
+        generation_id = compute_generation_id(
+            task_id=context.task_id,
+            baseline_head_sha=verified.baseline_head_sha,
+            input_artifact_fingerprints=verified.input_artifact_fingerprints,
+            prompt_version=context.prompt_version,
+            provider_id=provider.provider_id,
+            model_id=provider.model_id,
+        )
+        package_dir = output_root / context.task_id / generation_id
+        protected_inputs = [
+            *_collect_protected_phase1_to_3_evidence(Path.cwd()),
+            repo_index_path,
+            *snapshot_paths,
+            eligible_path,
+            novelty_path,
+            feasibility_path,
+            impact_path,
+            *([review_required_path] if review_required_path is not None else []),
+            *demand_manifest_paths,
+            *([human_decisions_path] if human_decisions_path is not None else []),
+            *([replay_from_path] if replay_from_path is not None else []),
+            *([mock_response_path] if mock_response_path is not None else []),
+        ]
+        resolved_files = validate_task_package_paths(
+            package_dir,
+            repo_root=resolved_repo,
+            workspace_root=Path.cwd(),
+            allow_custom_output_dir=allow_custom_output_dir,
+            protected_input_paths=protected_inputs,
+        )
+
+        result = generate_task_specification(
+            resolved_repo,
+            expected_head=expected_head,
+            candidate_id=candidate_id.strip(),
+            provider=provider,
+            repo_index_path=repo_index_path,
+            snapshot_paths=snapshot_paths,
+            eligible_path=eligible_path,
+            novelty_path=novelty_path,
+            feasibility_path=feasibility_path,
+            impact_path=impact_path,
+            review_required_path=review_required_path,
+            include_review_required=include_review_required,
+            demand_manifest_paths=demand_manifest_paths,
+            human_decisions_path=human_decisions_path,
+            max_chars=max_chars,
+            max_prompt_chars=max_prompt_chars,
+            max_request_bytes=max_request_bytes,
+            timeout_seconds=timeout_seconds,
+            prepared=prepared,
+        )
+        write_task_package_staged(result, resolved_files=resolved_files)
+
+        post_integrity = verify_post_write_integrity(
+            resolved_repo,
+            before_snapshot,
+            expected_head=expected_head,
+        )
+    except RepoForgeError as exc:
+        click.echo(f"Error: {exc}", err=True)
+        sys.exit(1)
+    except OSError as exc:
+        click.echo(f"Error: Filesystem failure during task generation: {exc}", err=True)
+        sys.exit(1)
+
+    spec = result.task_spec
+    meta = result.metadata
+    table = Table(title=f"RepoForge Generate {spec.schema_version} — {spec.task_id}")
+    table.add_column("Metric", style="cyan")
+    table.add_column("Value", style="green")
+    table.add_row("Baseline HEAD", post_integrity.after.head_sha)
+    table.add_row("Integrity Verified", str(post_integrity.verified))
+    table.add_row("Generation ID", spec.generation_id)
+    table.add_row("Schema / Prompt", f"{spec.schema_version} / {meta.prompt_version}")
+    table.add_row("Prompt Chars / Request Bytes", f"{meta.serialized_prompt_chars} / {meta.serialized_request_bytes}")
+    table.add_row("Mode", meta.execution_metadata.mode_label.upper())
+    table.add_row("Provider / Model", f"{meta.provider_id} / {meta.model_id}")
+    table.add_row("Disposition", spec.generation_status)
+    table.add_row("Package Directory", str(resolved_files["task_spec"].parent))
     console.print(table)

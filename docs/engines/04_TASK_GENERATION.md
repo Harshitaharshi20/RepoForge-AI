@@ -1,52 +1,65 @@
 # Engine 04: Structured Coding Task Generation Engine
 
 ## 1. Purpose
-Convert verified novel, feasible feature candidates into clear, self-contained, repository-grounded coding task specifications without leaking reference solution diffs or generating bug-fix tasks.
+Transform verified novel, feasible feature candidates from Engine 03 into schema-validated, evidence-grounded feature-development task specifications without inventing baseline APIs, silently promoting unresolved assumptions, generating reference implementation patches, or modifying `target/` repositories.
 
 ## 2. Current Implementation Status
-`PLANNED` (not started).
+`IMPLEMENTED`, `VERIFIED` offline (`1.2.0`: `MockProvider`, deterministic offline `ReplayProvider` with strict version-boundary checks, mocked HTTP tests for `GeminiHTTPProvider`, Stable Behavioral Contracts, deterministic `ContractCoverageMatrix`, compact prompt/request budget enforcement, generic regression suite, and read-only historical inspection of preserved `1.0.0`/`1.1.0` packages; live `1.2.0` Gemini execution awaits human contract approval + `GEMINI_API_KEY` + `--allow-live`). Package: `repoforge.generate`, CLI: `python -m repoforge generate`.
 
 ## 3. Inputs
-- Evaluated candidates from Engine 03
-- `RepoIndex` (`artifacts/repo_index.json`)
+- Clean Git target checkout (`--repo`, `--expected-head`)
+- Verified `RepoIndex` (`artifacts/repo_index.json`), verified `GitHubSnapshot`(s), Phase 3.1 manifests (`eligible_candidates.json`, `novelty_assessments.json`, `feasibility_assessments.json`, `impact_analysis.json`, optional `review_required.json`), optional Phase 2 demand manifests (`--demand-manifest`), and optional versioned human approval (`--design-decisions`)
+- Provider selection (`--provider [mock|replay|gemini]`, explicit `--replay-from` or `--mock-response`, `--model`, `--allow-live`)
 
 ## 4. Outputs
-- Per-task specification files under `artifacts/tasks/<task_id>/task_spec.json` and `prompt.md`
+Staged package under `artifacts/tasks/<task-id>/<generation-id>/` published atomically with final completion marker `COMPLETE.json`:
+- `task_spec.json` (`TaskSpecification`, `schema_version = "1.2.0"`, `approved_contract_clauses`, `approved_constraint_bindings`, `constraint_verification_plans`, `contract_coverage_matrix`, `runtime_verified = false`)
+- `instruction.md` (sanitized developer-facing specification including clauses, verification plans, and coverage matrix; single trailing `\n`)
+- `acceptance_criteria.json`, `test_plan.json` (with `constraint_verification_plans`), `evidence.json`, `validation.json` (including `structural_traceability_valid`, `human_authorization_valid`, `planned_verification_valid`, `unconnected_evidence_ids`, `contract_coverage_matrix`), `generation_metadata.json` (`serialized_prompt_chars`, `serialized_request_bytes`), `COMPLETE.json`
 
 ## 5. Responsibilities
-- Formulate clear behavioral requirements, public API expectations, edge cases, and non-goals grounded in Click `8.5.1`.
-- Enforce non-bug-fix policy and pinned baseline provenance (`cf19179e...`).
-- Prevent leakage of internal implementation hints or solution patches into task prompts.
+- Cross-verify Phase 1–3 artifacts against raw snapshots and live Git HEAD before calling any AI provider.
+- Assemble bounded context (`32,000` chars, `8` source files, `4` test files) with receiver-aware AST call/attribute/monkeypatch expansion (without expanding arbitrary local receiver methods across unrelated classes), `unresolved_calls` recording, stopword/token-boundary test function ranking, `EV-*` IDs, SHA-256 excerpt fingerprints, and critical-omission tracking.
+- Dispatch compact versioned untrusted-data prompts (`gen-prompt-v1.2.0`, stripping schema `title` bloat, omitting internal `excerpt_fingerprint` hashes from `<UNTRUSTED_BASELINE_EVIDENCE>`, forwarding Phase 3 rationales/uncertainties/testability notes as `assessment_constraints`, and enforcing `--max-prompt-chars` / `--max-request-bytes`) via `AIProvider` (`MockProvider`, `ReplayProvider`, `GeminiHTTPProvider`).
+- Convert verified `HumanDesignDecisionsFile` entries into frozen `StableContractClause` objects (`1.2.0` requires non-empty `authorized_scope` and matching `specification_revision`; legacy `1.0.0`/`1.1.0` clauses preserve strict narrow `applies_to_requirement_ids` positional checks).
+- Validate strict `GeneratedTaskDraft` schema (`extra="forbid"`), Requirement → AC → `TestScenarioPlan` consistency, `StructuredConstraintBinding` → non-test `ConstraintVerificationPlan` (`static_check` / `diff_inspection`), connected `evidence_ids_used`, deterministic `ContractClauseCoverage` matrix (`covered | partial | missing | conflicting | review_required`), assumption/question overlap checks, and quality gate routing deterministically.
+- Provide `propose_v1_2_contract_migration(...)` (`approval_status="proposed_migration_unapproved"`) for unapproved migration previews and `inspect_historical_package(...)` for read-only verification of archived packages across version upgrades (while `ReplayProvider` fails closed across version mismatches).
 
 ## 6. Non-Responsibilities
-- Never implements solutions or writes tests directly.
-- Never mutates `target/click`.
+- Never implements solutions, generates diffs/patches, or runs tests against `target/click` (`runtime_verified=false`).
+- Never defaults to a live network provider or permits AI output to self-approve assumptions or final disposition.
+- Never claims Harbor compatibility yet (`Engine 09`).
 
 ## 7. Dependencies
-- Engine 01 (`RepoIndex`), Engine 03 (evaluated candidates).
+- Engines 01–03 (`repoforge.intel`, `repoforge.demand`, `repoforge.assess`), Python stdlib HTTP (`urllib.request`). No external LLM SDKs added to `pyproject.toml`.
 
 ## 8. Data Contracts
-- `TaskSpecification`: `task_id`, `candidate_id`, `baseline_head_sha`, `title`, `problem_statement`, `acceptance_criteria`, `out_of_scope`, `evidence_chain_ref`.
+- Defined in [repoforge/generate/models.py](../../repoforge/generate/models.py), [repoforge/generate/coverage.py](../../repoforge/generate/coverage.py), and [DATA_CONTRACTS.md](../DATA_CONTRACTS.md) (`schema_version = "1.2.0"`, `generator_version = "1.2.0"`, `engine = "repoforge-generate-v1"`, preserving legacy hash/positional compatibility for `1.0.0`/`1.1.0` `HumanDesignDecisionsFile` inputs without silent expansion). Helpers: `build_human_design_decisions_file(...)`, `propose_v1_2_contract_migration(...)`, `evaluate_contract_coverage(...)`, `inspect_historical_package(...)`.
 
 ## 9. Processing Workflow
-1. Select approved candidates from Engine 03.
-2. Bind repository context (target package/API entrypoints) from `RepoIndex`.
-3. Generate and schema-validate task specifications and leak-free prompts.
+1. Enforce clean baseline & SHA, cross-verify Phase 1–3 inputs, and build bounded context bundle (`EV-*`).
+2. Compute deterministic `generation_id` and pre-validate all 8 output destinations (protecting all Phase 1–3 evidence and refusing overwrites of completed generation packages).
+3. Call selected `AIProvider` (`MockProvider`, `ReplayProvider` checking all replay fingerprints, or stdlib `GeminiHTTPProvider` if authorized).
+4. Run deterministic validation + quality gate (`apply_quality_gate`) + post-write target Git integrity check, then stage and publish `COMPLETE.json`.
 
 ## 10. Failure Handling
-- Reject tasks missing acceptance criteria, referencing non-existent baseline symbols, or resembling bug fixes.
+- Typed `GenerationError` subclasses (`GenerationInputError`, `GenerationProvenanceError`, `ContextBuildError`, `ProviderError`, `TaskValidationError`, `ReplayMismatchError`) cleanly handle tampered inputs, timeouts, unsafe redirects, secret leaks, malformed JSON, and fingerprint drift.
 
 ## 11. Security Considerations
-- Sanitize untrusted GitHub issue text before incorporating requirements; maintain output path guards.
+- No tool execution for model; issue text & baseline snippets wrapped in `<UNTRUSTED_*>` tags; `GEMINI_API_KEY` read only at call time via header (`x-goog-api-key`), blocked from URLs/redirects, and redacted from exceptions & saved `redacted_raw_response`; post-generation path/line/symbol validation rejects hallucinations.
 
 ## 12. Acceptance Criteria
-- At least 5 distinct, self-contained feature task specifications grounded in `target/click` `8.5.1`.
+- Preserved historical `1.0.0` (`a6279a2e65d2`), `1.1.0` offline (`2a5f21541310`), and live `1.1.0` (`82aa1a63f95d`, `rejected` for `HD-003` outside `applies_to_requirement_ids`) Click `#3022` packages untouched (`inspect_historical_package(...)` verified read-only).
+- Phase 4.3 (`1.2.0`) verified offline across 15 test functions covering all 20 generic contract/coverage/budget/replay regression checks (`acme/palettedsp` fixture repo) plus unapproved Click `#3022` v1.2.0 migration preview (`proposed_migration_unapproved`).
 
 ## 13. Testing Strategy
-- Schema validation, non-leakage linting, and baseline-symbol existence checks.
+- `tests/generate/` covering providers, mocked Gemini HTTP retries/timeouts/redirects/redaction, replay mismatches, schema/ID/excerpt/path/semantic validation, self-approval/prompt-injection blocking, interrupted staging, and Click `#3022` replay integration.
 
 ## 14. Known Limitations
-- Prompt clarity ultimately depends on upstream demand specificity and acceptance-criteria precision.
+- Live Gemini generation is `NOT_VERIFIED` pending `GEMINI_API_KEY` and explicit `--allow-live` approval.
+- Repeated live LLM calls are non-deterministic; determinism applies to `ReplayProvider` reproduction of a recorded response and downstream validation/gating.
+- An issue excerpt match is necessary for `directly_stated` provenance but never sufficient to establish semantic entailment (`runtime_verified=false`).
+- Proposed benchmark contracts for `#3022` remain unapproved until a human-authored `HumanDesignDecisionsFile` is explicitly supplied; target runtime tests have not been executed (`runtime_verified=false`).
 
 ## 15. Related Documentation
-- [VISION.md](../VISION.md), [SYNTHESIS.md](../SYNTHESIS.md), [03_NOVELTY_FEASIBILITY.md](03_NOVELTY_FEASIBILITY.md), [05_REFERENCE_IMPLEMENTATION.md](05_REFERENCE_IMPLEMENTATION.md).
+- [PIPELINE.md](../PIPELINE.md), [DATA_CONTRACTS.md](../DATA_CONTRACTS.md), [SECURITY.md](../SECURITY.md), [ADR-0013](../adr/ADR-0013-ai-task-specification-generation-and-replay.md), [ADR-0014](../adr/ADR-0014-stable-behavioral-contracts-and-approval-coverage.md).

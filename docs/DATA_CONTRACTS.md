@@ -61,9 +61,25 @@ Defined in [repoforge/assess/models.py](../repoforge/assess/models.py) and [03_N
 
 ---
 
-## 4. Downstream Contracts (Engines 04–09 — `PLANNED`)
+## 4. Engine 04 Contracts (`IMPLEMENTED`, `VERIFIED` offline)
 
-- **Engine 04**: `TaskSpecification` (problem statement, constraints, acceptance criteria, pinned baseline SHA).
+Defined in [repoforge/generate/models.py](../repoforge/generate/models.py), [repoforge/generate/coverage.py](../repoforge/generate/coverage.py), and [04_TASK_GENERATION.md](engines/04_TASK_GENERATION.md). As of Phase 4.3 Stable Behavioral Contract & Task Generation Hardening, persisted task-package JSON manifests under `artifacts/tasks/<task-id>/<generation-id>/` share `schema_version = "1.2.0"`, `generator_version = "1.2.0"`, `engine = "repoforge-generate-v1"`, `runtime_verified = false`, and bind deterministically to `baseline_head_sha`, `candidate_id`, `prompt_version = "gen-prompt-v1.2.0"`, and canonical `context_fingerprint` (archived `1.0.0`/`1.1.0` packages remain preserved untouched; `HumanDesignDecisionsFile` supports `"1.0.0"`, `"1.1.0"` strict legacy positional contracts, and `"1.2.0"` clause-bound contracts with `authorized_scope` and `specification_revision`):
+
+| Artifact | Primary Payload Models | Deterministic Across Replay? | Key Contract Guarantees |
+| --- | --- | --- | --- |
+| `task_spec.json` | `TaskSpecification`, `StableContractClause`, `StructuredConstraintBinding`, `ContractClauseCoverage` | **Yes** | Strictly separates `directly_stated`, `repository_derived` (must cite verified repo `EV-*`), `inferred_design_suggestion`, and `human_approved_decision` (bound via `human_decision_ids` to frozen `StableContractClause`s); records full `contract_coverage_matrix`; owns `generation_status` via deterministic gate |
+| `instruction.md` | `# Task Specification: ...` | **Yes** | Developer-facing specification including clauses, verification plans, and coverage matrix; single trailing `\n` |
+| `acceptance_criteria.json` | `AcceptanceCriteriaArtifact` | **Yes** | Traceable `ac_id` items covering every `req_id` |
+| `test_plan.json` | `TestPlanArtifact`, `TestScenarioPlan`, `ConstraintVerificationPlan` | **Yes** | Independent unit/CLI tests plus `static_check` / `diff_inspection` verification plans for architectural/scope constraints |
+| `evidence.json` | `EvidenceArtifact`, `ContextEvidenceItem` | **Yes** | Records `EV-*` coordinates, `excerpt_fingerprint` SHA-256s (omitted from model prompts), `assessment_constraints`, `truncated_items`, and `unresolved_calls` |
+| `validation.json` | `TaskValidationReport` | **Yes** | Reports `structural_valid`, `reference_valid`, `excerpt_integrity_valid`, `scope_valid`, `structural_traceability_valid`, `human_authorization_valid`, `planned_verification_valid`, `unconnected_evidence_ids`, `contract_coverage_matrix`, and disclaimers |
+| `generation_metadata.json` | `GenerationMetadata`, `ProviderExecutionMetadata` | Canonical fields **Yes**; `execution_metadata` separates run telemetry | Records `schema_version`, `generator_version`, `prompt_version`, `serialized_prompt_chars`, `serialized_request_bytes`, `context_fingerprint`, `input_artifact_fingerprints`, redacted raw response & `recorded_response_fingerprint` |
+| `COMPLETE.json` | `PackageCompletionMarker` | **Yes** | Written atomically last so interrupted writes never look complete |
+
+---
+
+## 5. Downstream Contracts (Engines 05–09 — `PLANNED`)
+
 - **Engine 05–06**: `ReferencePatchBundle` (isolated patch diff + safety scan).
 - **Engine 07–08**: `ValidationReport` (fail-before / pass-after / mutation checks).
 - **Engine 09**: Harbor task directory bundle (`task.yaml` / Dockerfile / tests / solution; exact fields `NOT_VERIFIED` pending official specs).
