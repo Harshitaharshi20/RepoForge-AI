@@ -1,0 +1,45 @@
+{
+  "authored_by": "Codex (offline authored from the approved contract and baseline test conventions)",
+  "files": [
+    {
+      "path": "tests/test_repoforge_click_3022.py",
+      "source": "\"\"\"Independent acceptance checks for the approved Click #3022 contract.\"\"\"\n\nimport io\nimport os\nfrom pathlib import Path\nimport sys\n\nimport click\nimport pytest\n\n\nTEXT = \"sample output\"\nSTYLED = \"\\x1b[31msample output\\x1b[0m\"\n\n\nclass TextStream(io.StringIO):\n    def __init__(self, tty=False):\n        super().__init__()\n        self.tty = tty\n\n    def isatty(self):\n        return self.tty\n\n\nclass JupyterStream(TextStream):\n    __module__ = \"ipykernel.iostream\"\n\n\n@pytest.fixture(autouse=True)\ndef clear_color_environment(monkeypatch):\n    monkeypatch.delenv(\"NO_COLOR\", raising=False)\n    monkeypatch.delenv(\"FORCE_COLOR\", raising=False)\n\n\n@pytest.fixture(params=[\"echo\", \"secho\"])\ndef emit(request):\n    if request.param == \"echo\":\n        return lambda **kwargs: click.echo(STYLED, nl=False, **kwargs)\n    return lambda **kwargs: click.secho(TEXT, fg=\"red\", nl=False, **kwargs)\n\n\n@pytest.fixture(params=[\"stdout\", \"stderr\", \"custom\"])\ndef text_output(request, monkeypatch):\n    stream = TextStream()\n    if request.param == \"custom\":\n        return stream, {\"file\": stream}\n    monkeypatch.setattr(sys, request.param, stream)\n    return stream, {\"err\": request.param == \"stderr\"}\n\n\n@pytest.mark.parametrize(\"color\", [True, False])\ndef test_explicit_argument(emit, color, monkeypatch):\n    monkeypatch.setenv(\"NO_COLOR\" if color else \"FORCE_COLOR\", \"1\")\n    stream = TextStream(tty=not color)\n    with click.Context(click.Command(\"sample\"), color=not color):\n        emit(file=stream, color=color)\n    assert stream.getvalue() == (STYLED if color else TEXT)\n\n\n@pytest.mark.parametrize(\"color\", [True, False])\ndef test_explicit_context(emit, color, monkeypatch):\n    monkeypatch.setenv(\"NO_COLOR\" if color else \"FORCE_COLOR\", \"1\")\n    stream = TextStream(tty=not color)\n    with click.Context(click.Command(\"sample\"), color=color):\n        emit(file=stream)\n    assert stream.getvalue() == (STYLED if color else TEXT)\n\n\ndef test_no_color_wins(emit, text_output, monkeypatch):\n    monkeypatch.setenv(\"NO_COLOR\", \"1\")\n    monkeypatch.setenv(\"FORCE_COLOR\", \"1\")\n    stream, options = text_output\n    stream.tty = True\n    emit(**options)\n    assert stream.getvalue() == TEXT\n\n\n@pytest.mark.parametrize(\"value\", [\"1\", \"0\", \"false\", \"   \"])\n@pytest.mark.parametrize(\"variable\", [\"NO_COLOR\", \"FORCE_COLOR\"])\ndef test_nonempty_values(emit, variable, value, monkeypatch):\n    force = variable == \"FORCE_COLOR\"\n    stream = TextStream(tty=not force)\n    monkeypatch.setenv(variable, value)\n    emit(file=stream)\n    assert stream.getvalue() == (STYLED if force else TEXT)\n\n\n@pytest.mark.parametrize(\"inactive\", [None, \"\"])\n@pytest.mark.parametrize(\"active\", [\"NO_COLOR\", \"FORCE_COLOR\"])\ndef test_inactive_value_defers_to_active_counterpart(emit, inactive, active, monkeypatch):\n    force = active == \"FORCE_COLOR\"\n    if inactive is not None:\n        monkeypatch.setenv(\"NO_COLOR\" if force else \"FORCE_COLOR\", inactive)\n    monkeypatch.setenv(active, \"1\")\n    stream = TextStream(tty=not force)\n    emit(file=stream)\n    assert stream.getvalue() == (STYLED if force else TEXT)\n\n\n@pytest.mark.parametrize(\"color\", [True, False])\n@pytest.mark.parametrize(\"inactive\", [None, \"\"])\ndef test_inactive_values_preserve_context(emit, inactive, color, monkeypatch):\n    if inactive is not None:\n        monkeypatch.setenv(\"NO_COLOR\", inactive)\n        monkeypatch.setenv(\"FORCE_COLOR\", inactive)\n    stream = TextStream(tty=not color)\n    with click.Context(click.Command(\"sample\"), color=color):\n        emit(file=stream)\n    assert stream.getvalue() == (STYLED if color else TEXT)\n\n\ndef test_color_environment_read_on_every_call(emit, text_output, monkeypatch):\n    stream, options = text_output\n    emit(**options)\n    monkeypatch.setenv(\"FORCE_COLOR\", \"1\")\n    emit(**options)\n    monkeypatch.setenv(\"NO_COLOR\", \"1\")\n    emit(**options)\n    monkeypatch.delenv(\"FORCE_COLOR\")\n    monkeypatch.delenv(\"NO_COLOR\")\n    emit(**options)\n    assert stream.getvalue() == TEXT + STYLED + TEXT + TEXT\n\n\n@pytest.mark.parametrize(\"binary_type\", [bytes, bytearray])\ndef test_binary_output(binary_type, monkeypatch):\n    monkeypatch.setenv(\"NO_COLOR\", \"1\")\n    monkeypatch.setenv(\"FORCE_COLOR\", \"1\")\n    data = STYLED.encode() + b\"\\0\\xff\"\n    destination = io.BytesIO()\n    click.echo(binary_type(data), file=destination, nl=False)\n    assert destination.getvalue() == data\n\n\n@pytest.mark.parametrize(\"color\", [True, False])\ndef test_clirunner_color_and_isolation(runner, color, monkeypatch):\n    key = \"REPOFORGE_CLICK_TEST_MARKER\"\n    monkeypatch.setenv(key, \"outside\")\n    streams = (sys.stdin, sys.stdout, sys.stderr)\n\n    @click.command()\n    def command():\n        click.secho(TEXT, fg=\"red\")\n        click.echo(os.environ[key], err=True)\n\n    result = runner.invoke(command, color=color, env={key: \"inside\"}, catch_exceptions=False)\n    assert result.exit_code == 0\n    assert result.stdout == (STYLED if color else TEXT) + \"\\n\"\n    assert result.stderr == \"inside\\n\"\n    assert os.environ[key] == \"outside\"\n    assert (sys.stdin, sys.stdout, sys.stderr) == streams\n\n\n@pytest.mark.parametrize((\"color\", \"variable\", \"expected\"), [\n    (True, \"NO_COLOR\", STYLED),\n    (False, \"FORCE_COLOR\", TEXT),\n    (None, \"FORCE_COLOR\", TEXT),\n])\ndef test_pager_color_negotiation(monkeypatch, tmp_path, color, variable, expected):\n    sink = tmp_path / \"pager_sink.py\"\n    sink.write_text(\n        \"import pathlib, sys\\n\"\n        \"data = pathlib.Path(sys.argv[2]).read_bytes() if len(sys.argv) > 2 \"\n        \"else sys.stdin.buffer.read()\\n\"\n        \"pathlib.Path(sys.argv[1]).write_bytes(data)\\n\",\n        encoding=\"utf-8\",\n    )\n    result = tmp_path / \"pager_output\"\n    command = \" \".join(f'\"{Path(arg).as_posix()}\"' for arg in (sys.executable, sink, result))\n    monkeypatch.setenv(\"PAGER\", command)\n    monkeypatch.setenv(variable, \"1\")\n    monkeypatch.setattr(sys, \"stdin\", TextStream(tty=True))\n    monkeypatch.setattr(sys, \"stdout\", TextStream(tty=True))\n\n    click.echo_via_pager(STYLED, color=color)\n\n    assert result.read_text(encoding=\"utf-8\") == expected + \"\\n\"\n\n\n@pytest.mark.parametrize(\"inactive\", [None, \"\"])\n@pytest.mark.parametrize((\"stream_type\", \"tty\", \"expected\"), [\n    (TextStream, True, STYLED),\n    (TextStream, False, TEXT),\n    (JupyterStream, False, STYLED),\n])\ndef test_terminal_and_jupyter_fallback(emit, stream_type, tty, expected, inactive, monkeypatch):\n    if inactive is not None:\n        monkeypatch.setenv(\"NO_COLOR\", inactive)\n        monkeypatch.setenv(\"FORCE_COLOR\", inactive)\n    stream = stream_type(tty)\n    emit(file=stream)\n    assert stream.getvalue() == expected\n",
+      "scenarios_by_test": {
+        "test_explicit_argument": [
+          "TS-001"
+        ],
+        "test_explicit_context": [
+          "TS-002"
+        ],
+        "test_no_color_wins": [
+          "TS-003"
+        ],
+        "test_nonempty_values": [
+          "TS-004"
+        ],
+        "test_inactive_value_defers_to_active_counterpart": [
+          "TS-005"
+        ],
+        "test_inactive_values_preserve_context": [
+          "TS-005"
+        ],
+        "test_color_environment_read_on_every_call": [
+          "TS-006"
+        ],
+        "test_binary_output": [
+          "TS-007"
+        ],
+        "test_clirunner_color_and_isolation": [
+          "TS-008"
+        ],
+        "test_pager_color_negotiation": [
+          "TS-009"
+        ],
+        "test_terminal_and_jupyter_fallback": [
+          "TS-005",
+          "TS-010"
+        ]
+      }
+    }
+  ]
+}

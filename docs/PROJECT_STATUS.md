@@ -1,6 +1,6 @@
 # RepoForge AI — Project Status
 
-**Checkpoint**: `0e4360c` (+ uncommitted Phase 4.4.6 Validation-Guided Specification Repair awaiting review)
+**Checkpoint**: Hackathon MVP Milestones 2 and 3, built on `08a258e`
 **Target Repository**: `https://github.com/pallets/click` (`target/click`, Click `8.5.1`)  
 **Pinned Baseline Commit**: `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`
 
@@ -18,7 +18,11 @@
 | Engine 03: Novelty & Feasibility v1.0.0 (`artifacts/assessment*`) | `IMPLEMENTED`, `VERIFIED` | Preserved untouched v1.0.0 baseline (`7` → `2` eligible; `24` → `4` eligible, `15` review_required, `5` excluded) |
 | Engine 03: Phase 3.1 Structural Evidence Hardening (`1.1.0`, `artifacts/assessment*_v1_1`) | `IMPLEMENTED`, `VERIFIED` | `schema_version="1.1.0"`, `assessment_version="1.1.0"`: phrase-list rules removed, full AST structural inspection, accepted-only (`7` → `1` eligible `#3022`, `6` review_required), combined-pool (`24` → `2` eligible `#3022`/`#2683`, `17` review_required, `5` excluded) + byte-identical replay verified |
 | Engine 04: AI Task Specification Generator, Contract Hardening & Validation-Guided Repair (`1.2.0`, `artifacts/tasks/`) | `IMPLEMENTED`, `VERIFIED` offline (`93 passed, 2 skipped`) | `repoforge.generate` (`coverage.py`, `validator.py`, `repair.py`, `generate` & `repair` CLI): preserved `a6279a2e65d2` (`1.0.0`), `2a5f21541310` (`1.1.0`), rejected `82aa1a63f95d` (`1.1.0`), and live `6f5003194b94` (`gemini-3.5-flash-lite`, `STOP`, `4348/8192` tokens, `review_required`); Phase 4.4.6 fixed `static_check`-for-`cli_test` substitution & unapproved internal-location/indirect-caller `DD-*` approval claims, implemented offline `repair` workflow, and prepared Click `#3022` repair request (`72c1ccde926b`, zero live API calls in Phase 4.4.6) |
-| Engines 05–09: Reference Solver through Harbor | `PLANNED` | Design specifications written; not started |
+| Click #3022 specification | `APPROVED_FOR_TEST_GENERATION` | Revision `64d3883e26d4` passed the existing validator and gate using a Codex-authored offline response. All 11 clauses have planned verification coverage. |
+| Engines 06–07: Baseline workspace and independent tests | `IMPLEMENTED`, `VERIFIED` for the local baseline run | 11 pytest functions, 71 cases. The clean copy produced 36 expected assertion failures and 35 passes. Workspace copy and cleanup verified with target integrity checks. |
+| Engines 05, 08–09: Reference solution, full verification and Harbor | `PLANNED` | Oracle, task regression, mutation and packaging are pending. |
+
+Milestones 2 and 3 verification with Python 3.13.1 and pytest 9.2.0 produced **10 focused passes** and **104 full-suite passes, 1 skipped**. The existing Windows OS symlink test skipped because the process lacked symlink creation privileges.
 
 ---
 

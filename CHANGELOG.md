@@ -4,6 +4,12 @@ All notable changes to RepoForge AI are documented in this file.
 
 ## [Unreleased]
 
+### Hackathon MVP Milestones 2 and 3
+
+- Approved Click #3022 revision `64d3883e26d4` through the existing offline repair gate with verification plans for all 11 approved clauses.
+- Added independent pytest fixture generation, scenario and clause bindings, SHA-256 provenance, and disposable tracked-file workspaces.
+- Executed 71 generated baseline cases. Observed 36 expected assertion failures and 35 passes.
+
 ### Added (`IMPLEMENTED`, `VERIFIED` offline) — Phase 4.4.6 Validation-Guided Specification Repair
 - **Generic Validator & Coverage Fixes (`repoforge/generate/coverage.py`, `validator.py`)**:
   - Fixed `coverage.py` so `elif ref_cons:` constraint bindings and `direct_vps` cannot mark a `behavioral`/`compatibility` clause `covered` when its required executable verification method (`unit_test` / `cli_test`) is mismatched with `static_check` / `diff_inspection` or lacks a `FunctionalRequirement -> AcceptanceCriterion -> TestScenarioPlan` chain (confirming bug on `CL-CLICK-3022-008` in `6f5003194b94`).

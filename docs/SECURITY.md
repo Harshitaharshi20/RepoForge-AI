@@ -59,4 +59,4 @@ Implemented in [repoforge/generate/provenance.py](../repoforge/generate/provenan
 ## 5. Security Boundaries & Limitations
 
 - Application-level path, symlink, junction, and Git integrity checks are **not** complete OS-level filesystem sandboxing.
-- Isolated execution in containers/branches is planned for Engines 05–06 (`PLANNED`).
+- Engine 06 provisions disposable tracked-file copies for reviewed offline pytest fixtures. The local runner passes a restricted environment and records target integrity. Container-based filesystem and network isolation is planned for untrusted code and reference execution.

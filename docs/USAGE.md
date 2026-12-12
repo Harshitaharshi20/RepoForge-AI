@@ -130,3 +130,15 @@ See [03_NOVELTY_FEASIBILITY.md](engines/03_NOVELTY_FEASIBILITY.md).
 - Preserves the original `--source-package` untouched and verifies every input provenance/response digest before constructing `<MACHINE_DETECTED_VALIDATION_FINDINGS>` (`MF-*`), `<HUMAN_REVIEW_FINDINGS>` (`HR-*`), `<ORIGINAL_RECORDED_DRAFT>`, and targeted `<UNTRUSTED_BASELINE_EVIDENCE>`.
 
 See [04_TASK_GENERATION.md](engines/04_TASK_GENERATION.md).
+
+
+## Click #3022 offline repair and independent tests
+
+Run from the workspace root with the existing virtual environment and preserved Phase 1–4 artifacts. The two fixtures under `fixtures/click_3022/` were authored offline by Codex. The repair command uses MockProvider and the existing validator and quality gate. The generated revision is deterministically named for the repair request. Use a new output root if reproducing an existing run.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m repoforge repair --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 --source-package artifacts/tasks_live_v1_2/task-pallets-click-3022/6f5003194b94 --snapshot artifacts/demand/github_snapshot.json --snapshot artifacts/demand_search_open/github_snapshot.json --demand-manifest artifacts/demand_v2_1/candidates.json --demand-manifest artifacts/demand_search_open/candidates.json --design-decisions artifacts/design_decisions/click_3022_v2.json --review-findings artifacts/repair_requests/click_3022_6f5003194b94_review_findings.json --provider mock --model codex-offline-fixture --mock-response fixtures/click_3022/codex_repair_response.json --output-root artifacts/tasks_codex_offline
+.\.venv\Scripts\python.exe -B -m repoforge generate-tests --repo target/click --spec-package artifacts/tasks_codex_offline/task-pallets-click-3022/64d3883e26d4 --mock-response fixtures/click_3022/codex_pytest_response.json --output artifacts/independent_tests/task-pallets-click-3022/64d3883e26d4 --baseline-timeout 60
+```
+
+The second command writes `test.patch`, `test_manifest.json`, and `baseline.log`. Use reviewed fixtures with `--baseline-timeout` because pytest executes their Python code in a local process. Omit that option for patch generation and path checks without executing the fixture. The terminal fail-before status distinguishes assertion failures from execution problems. For Click #3022 the expected baseline result is 36 assertion failures and 35 passes.

@@ -4,7 +4,9 @@
 Enforce container/worktree isolation, patch scope validation, and resource limits for reference implementations, test execution, and future human-approved Git automation.
 
 ## 2. Current Implementation Status
-`PLANNED` (not started; application-level read-only guards exist in Engine 01, while container/sandbox execution isolation is planned).
+`IMPLEMENTED` for disposable baseline copies and contained test additions. `PLANNED` for container execution and reference-patch intake.
+
+`repoforge.workspace.provision_workspace` checks the exact clean Git HEAD and tracked hashes, then copies regular tracked files into a fresh owned directory under `artifacts/workspaces/`. It excludes Git metadata and rejects unsafe tracked entries, unsafe test paths and overwrites. The local runner applies structured additions, exports an add-only diff for downstream use, and checks the original HEAD, status, modes and file hashes again after cleanup. This local mode is intended for reviewed fixtures and uses application-level containment. Network and host filesystem isolation still require a verified execution sandbox.
 
 ## 3. Inputs
 - Proposed patch diffs (`reference.patch`, `test.patch`)

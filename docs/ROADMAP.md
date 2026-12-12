@@ -58,8 +58,8 @@
 ## Phase 5: Reference Implementation, Testing & Harbor Packaging (`PLANNED`)
 
 - **Engine 05**: Isolated reference implementation (branched/containerized, never in `target/`).
-- **Engine 06**: Code safety & isolation enforcement.
-- **Engine 07**: Independent feature & regression test generation.
+- **Engine 06**: Disposable tracked-file workspaces and contained test additions are implemented. Container execution and reference-patch intake are pending.
+- **Engine 07**: Offline independent pytest generation is implemented and exercised with Click #3022.
 - **Engine 08**: Baseline-fail / patch-pass verification + mutation/anti-cheating checks.
 - **Engine 09**: Harbor-compatible task bundle packaging for at least 5 validated feature tasks.
 

@@ -4,7 +4,9 @@
 Generate independent feature and regression tests from `TaskSpecification` (Engine 04) and `RepoIndex` test conventions (Engine 01) to validate new behavior without relying on the reference patch's internal implementation details.
 
 ## 2. Current Implementation Status
-`PLANNED` (not started).
+`IMPLEMENTED` for offline-authored pytest generation and optional baseline execution via `repoforge generate-tests`. The generator checks the specification package disposition and contract coverage, verifies the repository index against the live baseline, and binds named pytest functions to the approved scenarios, acceptance criteria and clauses.
+
+The command emits `test.patch` and `test_manifest.json` to a separate, fresh output directory. The manifest records authored provenance, input and output SHA-256 digests, test inventory, workspace provenance and deferred static constraints. An optional run also writes `baseline.log` and records case-level outcomes. Click #3022 exercised this workflow with 71 cases on the pinned baseline. Oracle and mutation verification are pending.
 
 ## 3. Inputs
 - `TaskSpecification` (Engine 04)

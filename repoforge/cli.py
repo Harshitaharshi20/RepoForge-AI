@@ -1092,6 +1092,37 @@ def generate_command(
     console.print(table)
 
 
+@main.command("generate-tests")
+@click.option("--repo", type=click.Path(path_type=Path, file_okay=False, exists=True), required=True)
+@click.option("--spec-package", type=click.Path(path_type=Path, file_okay=False, exists=True), required=True)
+@click.option("--repo-index", type=click.Path(path_type=Path, dir_okay=False, exists=True),
+              default="artifacts/repo_index.json", show_default=True)
+@click.option("--mock-response", type=click.Path(path_type=Path, dir_okay=False, exists=True), required=True)
+@click.option("--output", type=click.Path(path_type=Path, file_okay=False), required=True)
+@click.option("--baseline-timeout", type=click.FloatRange(min=0, min_open=True),
+              help="Run the authored tests in a disposable baseline copy with this timeout in seconds.")
+def generate_tests_command(repo, spec_package, repo_index, mock_response, output, baseline_timeout):
+    """Generate an independent test patch from an approved package and offline fixture."""
+    from pydantic import ValidationError
+
+    from repoforge.generate.providers import MockProvider
+    from repoforge.test_generation import generate_tests
+
+    try:
+        result = generate_tests(
+            repo=repo, package=spec_package, repo_index_path=repo_index,
+            provider=MockProvider(raw_response=mock_response.read_text(encoding="utf-8"),
+                                  model_id="offline-pytest-fixture"),
+            output=output, workspace_root=Path.cwd(), baseline_timeout=baseline_timeout,
+        )
+    except (RepoForgeError, ValidationError, OSError, SyntaxError, UnicodeError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    status = result["baseline_check"]["status"]
+    click.echo(f"Generated {result['test_function_count']} test functions in {output} (baseline: {status}).")
+    if baseline_timeout is not None and status != "assertion_failures_observed":
+        raise click.ClickException(f"Fail-before evidence unavailable: {status}. See baseline.log.")
+
+
 @main.command("repair")
 @click.option(
     "--repo",

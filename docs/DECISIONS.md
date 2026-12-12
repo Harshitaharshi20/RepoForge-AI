@@ -14,6 +14,7 @@ This document indexes all Architecture Decision Records (ADRs) under `docs/adr/`
 | ADR-0004 | SHA-256 Repository Integrity Checks | `IMPLEMENTED`, `VERIFIED` | [ADR-0004](adr/ADR-0004-sha256-repository-integrity-checks.md) |
 | ADR-0005 | Heuristic Test Mappings vs. Runtime Coverage | `IMPLEMENTED`, `VERIFIED` | [ADR-0005](adr/ADR-0005-heuristic-test-mappings-vs-runtime-coverage.md) |
 | ADR-0006 | Protected Output Paths and Atomic Writes | `IMPLEMENTED`, `VERIFIED` | [ADR-0006](adr/ADR-0006-protected-output-paths-and-atomic-writes.md) |
+| ADR-0015 | Disposable tracked-file copies for local baseline checks | `IMPLEMENTED`, `VERIFIED` | [ADR-0015](adr/ADR-0015-disposable-baseline-copies.md) |
 
 ---
 
