@@ -63,7 +63,7 @@
 - **Live Search API multi-page / `>1,000`-result cap behavior**: Live `pallets/click` `state=open` returned `76` total issues in `1` page (`per_page=100`); multi-page live Search pagination and `1,000`-result cap cutoff were verified via mocks only (`NOT_VERIFIED` live).
 - **Measured ground-truth classification accuracy**: Precision/recall against a human-annotated benchmark dataset is `NOT_VERIFIED` (heuristic confidence scores are not calibrated probabilities).
 - **Fresh PEP 517 package build/install**: `pip install -e ".[dev]"` / wheel build in a clean environment is `NOT_VERIFIED` because `setuptools` is not installed in the offline workspace `.venv`.
-- **Oracle, task regression, mutation, and Harbor checks**: Pending reference implementation and downstream verification.
+- **Harbor checks**: Format validation and container smoke tests remain pending.
 
 ## 4. Click #3022 offline repair and fail-before evidence
 
@@ -72,3 +72,12 @@
 - The add-only test patch passed `git apply --check --no-index` in a disposable baseline copy. Running 71 generated cases with pytest produced 36 assertion failures and 35 passes. The expected failures covered environment conflict, nonempty values, inactive settings with an active counterpart, and per-call evaluation.
 - The focused RepoForge suite passed 10 tests in 12.60 seconds. The full suite passed 104 tests with 1 Windows OS symlink privilege skip in 162.71 seconds.
 - The original `target/click` remained clean at the pinned HEAD and all 179 tracked SHA-256 hashes matched the repository index. The run used a local process and a disposable copy. It provides fail-before evidence.
+
+## 5. Click #3022 runtime verification
+
+- Final evidence is under `artifacts/verification/task-pallets-click-3022/64d3883e26d4-final/`. All required gates passed. The patched `echo` evaluates environment preferences on each ordinary text call after explicit argument and context resolution. The binary path, pager policy, and terminal fallback remain intact.
+- NOP reproduced the 36 expected assertion identities and 35 passes. Oracle passed all 71 cases. The initial run is preserved separately. It exposed pytest capture replacing stdout and stderr between fixture setup and the test call. Subsequent feature runs used `--capture=no` with the same test patch.
+- Fresh baseline and reference regressions each returned 2,356 passed, 102 skipped, 31,000 deselected, and 1 xfailed with matching case outcomes and no new failures. Both used the existing Python 3.13.1 environment, pytest 9.2.0, and Click's configured non-stress selection.
+- The CVP-001 review is bound to the reference patch hash and records one function-body edit, with no signature, dependency, existing-test, or unrelated source changes. The approved contract and original target hashes matched. All five applicable mutations were killed by their named assertion tests after a clean Oracle.
+- Codex authored both the prior tests and the later reference. The reference intake did not receive the evaluation bundle. Execution used reviewed local disposable workspaces.
+- RepoForge verification passed 14 focused tests in 19.60 seconds and 108 full-suite tests with one Windows symlink privilege skip in 218.57 seconds.

@@ -142,3 +142,13 @@ Run from the workspace root with the existing virtual environment and preserved 
 ```
 
 The second command writes `test.patch`, `test_manifest.json`, and `baseline.log`. Use reviewed fixtures with `--baseline-timeout` because pytest executes their Python code in a local process. Omit that option for patch generation and path checks without executing the fixture. The terminal fail-before status distinguishes assertion failures from execution problems. For Click #3022 the expected baseline result is 36 assertion failures and 35 passes.
+
+## Click #3022 reference and runtime verification
+
+After reproducing the approved specification and independent test package, run the following command with a fresh output directory.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m repoforge verify-task --repo target/click --spec-package artifacts/tasks_codex_offline/task-pallets-click-3022/64d3883e26d4 --contract artifacts/design_decisions/click_3022_v2.json --test-bundle artifacts/independent_tests/task-pallets-click-3022/64d3883e26d4 --authored-reference fixtures/click_3022/codex_reference.json --plan fixtures/click_3022/verification_plan.json --output artifacts/verification/task-pallets-click-3022/64d3883e26d4-final
+```
+
+Feature gates use `--capture=no` so the test fixtures can replace stdout and stderr across pytest phases. Regression gates retain default pytest capture and Click's configured non-stress selection. The command writes the reference patch, mutation patches, pytest logs, and the machine-readable gate report. Reviewed local execution uses the existing virtual environment and disposable tracked-file copies.

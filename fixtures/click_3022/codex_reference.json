@@ -1,0 +1,13 @@
+{
+  "authored_by": "Codex",
+  "method": "offline_authored_replacement",
+  "independent_agent_separation": false,
+  "edits": [
+    {
+      "path": "src/click/utils.py",
+      "function": "echo",
+      "before": "    elif should_strip_ansi(file, resolve_color_default(color)):\n        out = strip_ansi(out)\n",
+      "after": "    else:\n        color = resolve_color_default(color)\n        # Pager streams negotiate and apply their own color policy.\n        if color is None and not hasattr(file, \"color\"):\n            if os.environ.get(\"NO_COLOR\"):\n                color = False\n            elif os.environ.get(\"FORCE_COLOR\"):\n                color = True\n\n        if should_strip_ansi(file, color):\n            out = strip_ansi(out)\n"
+    }
+  ]
+}

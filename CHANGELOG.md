@@ -4,6 +4,11 @@ All notable changes to RepoForge AI are documented in this file.
 
 ## [Unreleased]
 
+### Hackathon MVP Milestone 4
+
+- Added reviewed offline reference edits, reference patch export, and deterministic NOP, Oracle, regression, constraint, mutation, and integrity gates.
+- Preserved Click #3022's approved contract and independent test patch through local reference verification.
+
 ### Hackathon MVP Milestones 2 and 3
 
 - Approved Click #3022 revision `64d3883e26d4` through the existing offline repair gate with verification plans for all 11 approved clauses.

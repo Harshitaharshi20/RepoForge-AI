@@ -1,0 +1,57 @@
+{
+  "reviewed_reference_sha256": "fa4fdda300db3c5fe1ed86b40bede09f1a3087c1016d737da24be40fde3b2b04",
+  "reviewed_by": "Codex",
+  "review": "CVP-001 source review: only the ordinary text branch of echo changes. Explicit arguments and Context.color still resolve first. The binary and pager paths retain their policies. The existing TTY/Jupyter fallback is reused. There are no edits to dependencies, existing tests or indirect callers.",
+  "mutations": [
+    {
+      "id": "missing_environment",
+      "expected_test": "test_nonempty_values",
+      "edit": {
+        "path": "src/click/utils.py",
+        "function": "echo",
+        "before": "        if color is None and not hasattr(file, \"color\"):\n            if os.environ.get(\"NO_COLOR\"):\n                color = False\n            elif os.environ.get(\"FORCE_COLOR\"):\n                color = True\n",
+        "after": "        # Ignore color preferences from the environment.\n"
+      }
+    },
+    {
+      "id": "reversed_precedence",
+      "expected_test": "test_no_color_wins",
+      "edit": {
+        "path": "src/click/utils.py",
+        "function": "echo",
+        "before": "        if color is None and not hasattr(file, \"color\"):\n            if os.environ.get(\"NO_COLOR\"):\n                color = False\n            elif os.environ.get(\"FORCE_COLOR\"):\n                color = True\n",
+        "after": "        if color is None and not hasattr(file, \"color\"):\n            if os.environ.get(\"FORCE_COLOR\"):\n                color = True\n            elif os.environ.get(\"NO_COLOR\"):\n                color = False\n"
+      }
+    },
+    {
+      "id": "incorrect_nonempty_values",
+      "expected_test": "test_nonempty_values",
+      "edit": {
+        "path": "src/click/utils.py",
+        "function": "echo",
+        "before": "        if color is None and not hasattr(file, \"color\"):\n            if os.environ.get(\"NO_COLOR\"):\n                color = False\n            elif os.environ.get(\"FORCE_COLOR\"):\n                color = True\n",
+        "after": "        if color is None and not hasattr(file, \"color\"):\n            if os.environ.get(\"NO_COLOR\") == \"1\":\n                color = False\n            elif os.environ.get(\"FORCE_COLOR\") == \"1\":\n                color = True\n"
+      }
+    },
+    {
+      "id": "cached_environment",
+      "expected_test": "test_color_environment_read_on_every_call",
+      "edit": {
+        "path": "src/click/utils.py",
+        "function": "echo",
+        "before": "        if color is None and not hasattr(file, \"color\"):\n            if os.environ.get(\"NO_COLOR\"):\n                color = False\n            elif os.environ.get(\"FORCE_COLOR\"):\n                color = True\n",
+        "after": "        if color is None and not hasattr(file, \"color\"):\n            if not hasattr(echo, \"_cached_environment_color\"):\n                echo._cached_environment_color = (\n                    False if os.environ.get(\"NO_COLOR\") else\n                    True if os.environ.get(\"FORCE_COLOR\") else None\n                )\n            color = echo._cached_environment_color\n"
+      }
+    },
+    {
+      "id": "overridden_explicit_color",
+      "expected_test": "test_explicit_argument",
+      "edit": {
+        "path": "src/click/utils.py",
+        "function": "echo",
+        "before": "        if color is None and not hasattr(file, \"color\"):\n            if os.environ.get(\"NO_COLOR\"):\n                color = False\n            elif os.environ.get(\"FORCE_COLOR\"):\n                color = True\n",
+        "after": "        if not hasattr(file, \"color\"):\n            if os.environ.get(\"NO_COLOR\"):\n                color = False\n            elif os.environ.get(\"FORCE_COLOR\"):\n                color = True\n"
+      }
+    }
+  ]
+}

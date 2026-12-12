@@ -1123,6 +1123,35 @@ def generate_tests_command(repo, spec_package, repo_index, mock_response, output
         raise click.ClickException(f"Fail-before evidence unavailable: {status}. See baseline.log.")
 
 
+@main.command("verify-task")
+@click.option("--repo", type=click.Path(path_type=Path, file_okay=False, exists=True), required=True)
+@click.option("--repo-index", "index_path", type=click.Path(path_type=Path, dir_okay=False, exists=True),
+              default="artifacts/repo_index.json", show_default=True)
+@click.option("--spec-package", "package", type=click.Path(path_type=Path, file_okay=False, exists=True),
+              required=True)
+@click.option("--contract", type=click.Path(path_type=Path, dir_okay=False, exists=True), required=True)
+@click.option("--test-bundle", type=click.Path(path_type=Path, file_okay=False, exists=True), required=True)
+@click.option("--authored-reference", type=click.Path(path_type=Path, dir_okay=False, exists=True), required=True)
+@click.option("--plan", "plan_path", type=click.Path(path_type=Path, dir_okay=False, exists=True), required=True)
+@click.option("--output", type=click.Path(path_type=Path, file_okay=False), required=True)
+@click.option("--timeout", type=click.FloatRange(min=0, min_open=True), default=180, show_default=True)
+def verify_task_command(**options):
+    """Verify a reviewed offline reference and an independent test bundle."""
+    from pydantic import ValidationError
+
+    from repoforge.verification import verify_task
+
+    try:
+        report = verify_task(**options, workspace_root=Path.cwd())
+    except (RepoForgeError, ValidationError, OSError, SyntaxError, ValueError, KeyError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    for gate, passed in report["gates"].items():
+        click.echo(f"{gate}: {'passed' if passed else 'failed'}")
+    click.echo(f"Evidence: {options['output'] / 'verification.json'}")
+    if not report["runtime_verified"]:
+        raise click.ClickException("Runtime verification did not pass all required gates.")
+
+
 @main.command("repair")
 @click.option(
     "--repo",

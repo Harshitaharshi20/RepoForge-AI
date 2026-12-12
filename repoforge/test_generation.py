@@ -3,6 +3,7 @@
 import ast
 import json
 import os
+import re
 import subprocess
 import sys
 from hashlib import sha256
@@ -98,7 +99,7 @@ def _render_additions(additions):
     return "".join(sections)
 
 
-def _run_baseline(checkout, source_roots, paths, timeout):
+def _run_baseline(checkout, source_roots, paths, timeout, *, pytest_args=()):
     env = {
         key: os.environ[key] for key in ("SYSTEMROOT", "WINDIR", "PATH", "COMSPEC", "PATHEXT")
         if key in os.environ
@@ -112,14 +113,14 @@ def _run_baseline(checkout, source_roots, paths, timeout):
         "TMPDIR": str(checkout),
     })
     args = [sys.executable, "-B", "-m", "pytest", "-p", "no:cacheprovider", "-rA",
-            "--junitxml=baseline.xml", *sorted(paths)]
+            "--junitxml=baseline.xml", *pytest_args, *sorted(paths)]
     try:
         run = subprocess.run(args, cwd=checkout, env=env, capture_output=True,
                              encoding="utf-8", errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired as exc:
-        return {"status": "timeout", "timeout_seconds": timeout}, (exc.stdout or b"").decode(
-            "utf-8", errors="replace"
-        )
+        log = (exc.stdout or b"") + (exc.stderr or b"")
+        return {"status": "timeout", "timeout_seconds": timeout, "command": args}, log.decode(
+            "utf-8", errors="replace")
 
     cases = []
     xml_path = checkout / "baseline.xml"
@@ -133,7 +134,7 @@ def _run_baseline(checkout, source_roots, paths, timeout):
                 detail = failure.get("message", "")
                 kind = "assertion_failure" if detail.startswith(("assert ", "AssertionError")) else "other_failure"
             elif skip is not None:
-                kind = "skipped"
+                kind = "xfailed" if skip.get("type") == "pytest.xfail" else "skipped"
             else:
                 kind = "passed"
             cases.append({"node": f"{case.get('classname')}::{case.get('name')}",
@@ -147,7 +148,16 @@ def _run_baseline(checkout, source_roots, paths, timeout):
         status = "assertion_failures_observed"
     else:
         status = "execution_or_collection_failure"
-    return {"status": status, "exit_code": run.returncode, "cases": cases}, run.stdout + run.stderr
+    summaries = re.findall(r"^=+\s+(.+? in [\d.]+s)\s+=+\s*$", run.stdout, re.MULTILINE)
+    counts = dict.fromkeys(("passed", "failed", "skipped", "deselected", "xfailed", "xpassed", "errors"), 0)
+    if summaries:
+        for count, outcome in re.findall(r"\b(\d+) (passed|failed|skipped|deselected|xfailed|xpassed|errors?)\b",
+                                         summaries[-1]):
+            counts["errors" if outcome == "error" else outcome] = int(count)
+    return {
+        "status": status, "exit_code": run.returncode, "cases": cases, "command": args,
+        "pytest_summary": summaries[-1] if summaries else None, "counts": counts,
+    }, run.stdout + run.stderr
 
 
 def generate_tests(

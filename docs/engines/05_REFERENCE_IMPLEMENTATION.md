@@ -4,7 +4,9 @@
 Produce a clean, minimal reference implementation patch for each generated coding task inside an isolated Git clone/worktree/container so target checkouts remain completely untouched.
 
 ## 2. Current Implementation Status
-`PLANNED` (not started).
+`IMPLEMENTED` for reviewed offline reference edits and unified diff export via `repoforge verify-task`. The reference intake consumes the approved specification and verified baseline source. It runs before independent test intake. It only accepts unique whole-line replacements inside indexed, specification-grounded functions. It checks that declarations and surrounding code remain unchanged and rejects new imports. The exact exported diff is bound to a separate scope review by SHA-256.
+
+For Click #3022, Codex authored the reference from the approved specification and baseline source after having authored the independent tests in a previous milestone. The evidence records shared authorship and uses disposable tracked-file copies for reviewed local execution.
 
 ## 3. Inputs
 - `TaskSpecification` from Engine 04

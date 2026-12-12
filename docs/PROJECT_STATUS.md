@@ -1,6 +1,6 @@
 # RepoForge AI — Project Status
 
-**Checkpoint**: Hackathon MVP Milestones 2 and 3, built on `08a258e`
+**Checkpoint**: Hackathon MVP Milestone 4, built on `ae95598`
 **Target Repository**: `https://github.com/pallets/click` (`target/click`, Click `8.5.1`)  
 **Pinned Baseline Commit**: `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`
 
@@ -20,7 +20,8 @@
 | Engine 04: AI Task Specification Generator, Contract Hardening & Validation-Guided Repair (`1.2.0`, `artifacts/tasks/`) | `IMPLEMENTED`, `VERIFIED` offline (`93 passed, 2 skipped`) | `repoforge.generate` (`coverage.py`, `validator.py`, `repair.py`, `generate` & `repair` CLI): preserved `a6279a2e65d2` (`1.0.0`), `2a5f21541310` (`1.1.0`), rejected `82aa1a63f95d` (`1.1.0`), and live `6f5003194b94` (`gemini-3.5-flash-lite`, `STOP`, `4348/8192` tokens, `review_required`); Phase 4.4.6 fixed `static_check`-for-`cli_test` substitution & unapproved internal-location/indirect-caller `DD-*` approval claims, implemented offline `repair` workflow, and prepared Click `#3022` repair request (`72c1ccde926b`, zero live API calls in Phase 4.4.6) |
 | Click #3022 specification | `APPROVED_FOR_TEST_GENERATION` | Revision `64d3883e26d4` passed the existing validator and gate using a Codex-authored offline response. All 11 clauses have planned verification coverage. |
 | Engines 06–07: Baseline workspace and independent tests | `IMPLEMENTED`, `VERIFIED` for the local baseline run | 11 pytest functions, 71 cases. The clean copy produced 36 expected assertion failures and 35 passes. Workspace copy and cleanup verified with target integrity checks. |
-| Engines 05, 08–09: Reference solution, full verification and Harbor | `PLANNED` | Oracle, task regression, mutation and packaging are pending. |
+| Engines 05 and 08: Offline reference and runtime verification | `IMPLEMENTED` | Click #3022 reference, NOP, Oracle, matched regressions, CVP-001, and task-specific mutations. See `docs/VALIDATION.md`. |
+| Engine 09: Harbor packaging | `PLANNED` | Harbor format validation and container smoke tests remain pending. |
 
 Milestones 2 and 3 verification with Python 3.13.1 and pytest 9.2.0 produced **10 focused passes** and **104 full-suite passes, 1 skipped**. The existing Windows OS symlink test skipped because the process lacked symlink creation privileges.
 

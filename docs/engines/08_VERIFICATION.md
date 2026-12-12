@@ -4,7 +4,7 @@
 Independently verify that every generated coding task has valid fail-before / pass-after behavior, preserves all upstream baseline tests, and resists trivial/cheating solutions via mutation checks.
 
 ## 2. Current Implementation Status
-`PLANNED` (not started).
+`IMPLEMENTED` for reviewed local execution via `repoforge verify-task`. NOP compares the actual assertion and pass identities to the recorded expected inventory. Oracle requires the entire inventory to pass. Both regression runs execute upstream tests with matching settings and compare test identities, outcomes, and terminal counts. Mutation credit requires a clean Oracle and an assertion failure from the named intended test. The combined disposition also requires the scoped reference review and pinned repository integrity.
 
 ## 3. Inputs
 - Clean pinned baseline (`cf19179e...`)
@@ -18,7 +18,7 @@ Independently verify that every generated coding task has valid fail-before / pa
 ## 5. Responsibilities
 - **Gate 1 (Fail-Before)**: Apply `test.patch` to clean baseline → confirm new feature tests fail.
 - **Gate 2 (Pass-After)**: Apply `reference.patch` + `test.patch` → confirm new feature tests pass.
-- **Gate 3 (Regression)**: Run full upstream test suite inside isolated environment → confirm zero regressions vs. `reports/baseline.txt` (`2356 passed`).
+- **Gate 3 (Regression)**: Execute the configured upstream suite on fresh baseline and reference copies under matching conditions. Compare the two fresh runs.
 - **Gate 4 (Mutation / Anti-Cheating)**: Mutate reference changes (no-op, inverted conditions, missing checks) → confirm `test.patch` catches broken implementations.
 
 ## 6. Non-Responsibilities
@@ -40,7 +40,7 @@ Independently verify that every generated coding task has valid fail-before / pa
 - Any gate failure disqualifies or flags the task for regeneration; partial passes are never marked `VERIFIED`.
 
 ## 11. Security Considerations
-- Runs offline in isolated containers; anti-cheating checks detect hardcoded outputs or test tampering.
+- The current local runner is for reviewed authored inputs and records its execution environment. Container-backed isolation remains pending.
 
 ## 12. Acceptance Criteria
 - >= 5 distinct Click feature tasks pass all 4 verification gates with reproducible logs.
