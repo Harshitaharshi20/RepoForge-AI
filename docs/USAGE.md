@@ -152,3 +152,13 @@ After reproducing the approved specification and independent test package, run t
 ```
 
 Feature gates use `--capture=no` so the test fixtures can replace stdout and stderr across pytest phases. Regression gates retain default pytest capture and Click's configured non-stress selection. The command writes the reference patch, mutation patches, pytest logs, and the machine-readable gate report. Reviewed local execution uses the existing virtual environment and disposable tracked-file copies.
+
+## Click #3022 Harbor export
+
+Use a fresh output directory. The verification SHA-256 is the reviewed digest of the completed Milestone 4 report.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m repoforge package-harbor --repo target/click --spec-package artifacts/tasks_codex_offline/task-pallets-click-3022/64d3883e26d4 --contract artifacts/design_decisions/click_3022_v2.json --test-bundle artifacts/independent_tests/task-pallets-click-3022/64d3883e26d4 --evidence artifacts/verification/task-pallets-click-3022/64d3883e26d4-final --verification-sha256 cfd14fb7f8820ad1d7fb0c323e9190362ea6655f615483d2af2b2bae885ab83e --requirements fixtures/click_3022/harbor_requirements.txt --output artifacts/harbor/task-pallets-click-3022/64d3883e26d4
+```
+
+Pass only the nested `task/` to Harbor. The sibling evidence and manifest are for operator review. The upstream single-step smoke commands are `harbor run -p <bundle>/task -a nop` and `harbor run -p <bundle>/task -a oracle`. NOP should yield reward 0 with the recorded assertion identities. Oracle should yield reward 1 with the full case inventory passing. Both use `/logs/verifier/reward.txt`. The package also writes pytest XML, a log and an evaluation JSON when the verifier reaches pytest. [Harbor agents](https://github.com/harbor-framework/docs/blob/main/cli/run.mdx) · [Verifier conventions](https://github.com/harbor-framework/harbor/blob/main/skills/create-task/SKILL.md)

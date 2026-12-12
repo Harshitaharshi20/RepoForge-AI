@@ -1,6 +1,6 @@
 # RepoForge AI — Project Status
 
-**Checkpoint**: Hackathon MVP Milestone 4, built on `ae95598`
+**Checkpoint**: Hackathon MVP Milestone 5, built on `0b30500`
 **Target Repository**: `https://github.com/pallets/click` (`target/click`, Click `8.5.1`)  
 **Pinned Baseline Commit**: `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`
 
@@ -21,7 +21,7 @@
 | Click #3022 specification | `APPROVED_FOR_TEST_GENERATION` | Revision `64d3883e26d4` passed the existing validator and gate using a Codex-authored offline response. All 11 clauses have planned verification coverage. |
 | Engines 06–07: Baseline workspace and independent tests | `IMPLEMENTED`, `VERIFIED` for the local baseline run | 11 pytest functions, 71 cases. The clean copy produced 36 expected assertion failures and 35 passes. Workspace copy and cleanup verified with target integrity checks. |
 | Engines 05 and 08: Offline reference and runtime verification | `IMPLEMENTED` | Click #3022 reference, NOP, Oracle, matched regressions, CVP-001, and task-specific mutations. See `docs/VALIDATION.md`. |
-| Engine 09: Harbor packaging | `PLANNED` | Harbor format validation and container smoke tests remain pending. |
+| Engine 09: Harbor packaging | `IMPLEMENTED` for deterministic export | Click #3022 exported in the documented Harbor 1.4 single-step layout. Regeneration matched all files. Harbor NOP and Oracle remain pending. |
 
 Milestones 2 and 3 verification with Python 3.13.1 and pytest 9.2.0 produced **10 focused passes** and **104 full-suite passes, 1 skipped**. The existing Windows OS symlink test skipped because the process lacked symlink creation privileges.
 

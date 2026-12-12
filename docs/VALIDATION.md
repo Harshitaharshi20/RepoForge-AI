@@ -81,3 +81,10 @@
 - The CVP-001 review is bound to the reference patch hash and records one function-body edit, with no signature, dependency, existing-test, or unrelated source changes. The approved contract and original target hashes matched. All five applicable mutations were killed by their named assertion tests after a clean Oracle.
 - Codex authored both the prior tests and the later reference. The reference intake did not receive the evaluation bundle. Execution used reviewed local disposable workspaces.
 - RepoForge verification passed 14 focused tests in 19.60 seconds and 108 full-suite tests with one Windows symlink privilege skip in 218.57 seconds.
+
+## 6. Click #3022 Harbor export
+
+- The exporter accepted the approved specification, contract, independent test bundle, and pinned Milestone 4 verification report. It confirmed all runtime gates before packaging the 179-file Git archive.
+- The primary bundle is `artifacts/harbor/task-pallets-click-3022/64d3883e26d4/`. A second export to `64d3883e26d4-replay/` matched all 15 files byte for byte. The package SHA-256 is `2fcb6a2c12156703618816ad27e209336c35132cbcd21c7b3c02c6bbbd057c9d`.
+- Both patch applicability preflights and both shell syntax checks passed. Harbor NOP and Oracle were unrun. The local Docker daemon was reachable, and the required base image and Harbor tooling were unavailable locally.
+- RepoForge packaging tests passed 7 tests in 0.61 seconds. The complete suite passed 115 tests with one Windows symlink privilege skip in 162.97 seconds.

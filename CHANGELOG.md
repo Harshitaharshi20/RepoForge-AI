@@ -4,6 +4,11 @@ All notable changes to RepoForge AI are documented in this file.
 
 ## [Unreleased]
 
+### Hackathon MVP Milestone 5
+
+- Added deterministic Harbor single-step export for runtime-verified Python tasks.
+- Exported and regenerated the Click #3022 benchmark bundle. Harbor runtime validation remains pending.
+
 ### Hackathon MVP Milestone 4
 
 - Added reviewed offline reference edits, reference patch export, and deterministic NOP, Oracle, regression, constraint, mutation, and integrity gates.

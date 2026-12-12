@@ -4,7 +4,7 @@
 Package verified coding tasks, isolated Docker environments, evaluation tests, reference solutions, and complete Demand-to-Code Evidence Chains into Harbor-compatible task bundles for hackathon submission.
 
 ## 2. Current Implementation Status
-`PLANNED` (not started; exact official Harbor schema details await confirmation per [HACKATHON_REQUIREMENTS.md](../HACKATHON_REQUIREMENTS.md)).
+`IMPLEMENTED` for deterministic single-task export via `repoforge package-harbor`. The output follows Harbor's published single-step Docker layout and `task.toml` schema 1.4. Harbor runtime execution and any hackathon-specific extensions remain unverified. [Task layout](https://github.com/harbor-framework/docs/blob/main/cli/tasks.mdx) · [Configuration schema](https://github.com/harbor-framework/harbor/blob/main/docs-mintlify/tasks/configuration.mdx)
 
 ## 3. Inputs
 - Verified task bundles passing Engine 08 (`TaskSpecification`, `reference.patch`, `test.patch`, `ValidationResult`)
@@ -28,10 +28,10 @@ Package verified coding tasks, isolated Docker environments, evaluation tests, r
 - Engine 08 (`VerificationReport`), Docker (`29.1.3`).
 
 ## 8. Data Contracts
-- `HarborTaskPackage` (exact field schema `NOT_VERIFIED` pending official Harbor spec confirmation).
+- The Harbor task lives in `task/`. The sibling `evidence/` and `manifest.json` are operator-side provenance files outside the Docker build context. The approved runtime report is pinned by a caller-supplied SHA-256, and the exporter checks source identities, digests, and recorded cases.
 
 ## 9. Processing Workflow
-1. Validate Engine 08 verification pass for >= 5 distinct tasks.
+1. Validate the Engine 08 pass for one task. Five distinct verified tasks remain a submission requirement.
 2. Emit Harbor task bundle directory + Dockerfile + test script + evidence manifest.
 3. Run container build and baseline-fail / solution-pass smoke check.
 
@@ -39,7 +39,7 @@ Package verified coding tasks, isolated Docker environments, evaluation tests, r
 - Reject packaging any task lacking complete Engine 08 verification or missing evidence-chain links.
 
 ## 11. Security Considerations
-- No secrets, tokens, or host paths embedded in container images or task bundles.
+- The Docker environment contains the verified baseline and dependency pins. Harbor uploads the verifier and Oracle solution separately. The operator-side evidence may include local execution paths and should remain outside the submitted task directory.
 
 ## 12. Acceptance Criteria
 - At least 5 distinct, verified Click feature tasks packaged cleanly and passing container verification.
@@ -48,7 +48,8 @@ Package verified coding tasks, isolated Docker environments, evaluation tests, r
 - Structural bundle linter + Docker container verification run per packaged task.
 
 ## 14. Known Limitations
-- Official Harbor format specification is not yet present in the workspace (`BLOCKED` / `NOT_VERIFIED` pending confirmation).
+- Docker 29.1.3 was reachable. Harbor tooling and the required cached base image were absent. No image was pulled and no tooling was installed.
+- The generated package bytes are deterministic for the same inputs. The Docker base uses a versioned tag, and the dependency pins specify versions. Confirm the resolved image digest and wheel hashes before claiming byte-reproducible container builds.
 
 ## 15. Related Documentation
 - [HACKATHON_REQUIREMENTS.md](../HACKATHON_REQUIREMENTS.md), [SUBMISSION.md](../SUBMISSION.md), [DEPLOY.md](../DEPLOY.md), [08_VERIFICATION.md](08_VERIFICATION.md).

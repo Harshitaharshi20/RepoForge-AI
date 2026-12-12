@@ -61,7 +61,7 @@
 - **Engine 06**: Disposable tracked-file workspaces and contained test additions are implemented. Container execution and reference-patch intake are pending.
 - **Engine 07**: Offline independent pytest generation is implemented and exercised with Click #3022.
 - **Engine 08**: NOP, Oracle, matched upstream regressions, constraint review, and task-specific mutation gates are implemented for reviewed local execution.
-- **Engine 09**: Harbor-compatible task bundle packaging for at least 5 validated feature tasks.
+- **Engine 09**: Deterministic Harbor-layout export for #3022. Harbor NOP and Oracle validation and four more task bundles remain pending.
 
 ---
 

@@ -1123,6 +1123,34 @@ def generate_tests_command(repo, spec_package, repo_index, mock_response, output
         raise click.ClickException(f"Fail-before evidence unavailable: {status}. See baseline.log.")
 
 
+@main.command("package-harbor")
+@click.option("--repo", type=click.Path(path_type=Path, file_okay=False, exists=True), required=True)
+@click.option("--repo-index", "index_file", type=click.Path(path_type=Path, dir_okay=False, exists=True),
+              default="artifacts/repo_index.json", show_default=True)
+@click.option("--spec-package", "package", type=click.Path(path_type=Path, file_okay=False, exists=True),
+              required=True)
+@click.option("--contract", type=click.Path(path_type=Path, dir_okay=False, exists=True), required=True)
+@click.option("--test-bundle", type=click.Path(path_type=Path, file_okay=False, exists=True), required=True)
+@click.option("--evidence", type=click.Path(path_type=Path, file_okay=False, exists=True), required=True)
+@click.option("--verification-sha256", required=True, help="Reviewed verification.json SHA-256.")
+@click.option("--requirements", "requirements_path", type=click.Path(path_type=Path, dir_okay=False, exists=True),
+              required=True)
+@click.option("--output", type=click.Path(path_type=Path, file_okay=False), required=True)
+def package_harbor_command(**options):
+    """Export a runtime-verified Python task in the Harbor Docker layout."""
+    from pydantic import ValidationError
+
+    from repoforge.harbor_packaging import package_task
+
+    try:
+        manifest = package_task(**options, workspace_root=Path.cwd())
+    except (RepoForgeError, ValidationError, OSError, SyntaxError, ValueError, KeyError, TypeError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    click.echo(f"Package SHA-256: {manifest['package_sha256']}")
+    click.echo(f"Task directory: {options['output'] / 'task'}")
+    click.echo("Harbor runtime verification: not run")
+
+
 @main.command("verify-task")
 @click.option("--repo", type=click.Path(path_type=Path, file_okay=False, exists=True), required=True)
 @click.option("--repo-index", "index_path", type=click.Path(path_type=Path, dir_okay=False, exists=True),

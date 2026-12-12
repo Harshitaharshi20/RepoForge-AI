@@ -84,4 +84,4 @@ Defined in [repoforge/generate/models.py](../repoforge/generate/models.py), [rep
 
 - **Engine 05–06**: `ReferencePatchBundle` (isolated patch diff + safety scan).
 - **Engine 07–08**: `ValidationReport` (fail-before / pass-after / mutation checks).
-- **Engine 09**: Harbor task directory bundle (`task.yaml` / Dockerfile / tests / solution; exact fields `NOT_VERIFIED` pending official specs).
+- **Engine 09**: Harbor 1.4 single-step task directory (`task.toml`, `instruction.md`, `environment/`, `tests/`, `solution/`). The sibling RepoForge `manifest.json` binds the approved source inputs, runtime evidence, archive, and emitted bytes. Its `package_sha256` hashes the sorted JSON file-digest map, excluding the manifest itself.
