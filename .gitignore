@@ -34,3 +34,17 @@ dist/
 .idea/
 .DS_Store
 Thumbs.db
+# Node.js dependencies and cache
+node_modules/
+.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Additional security
+*.pem
+*.key
+*.log
+
+# TypeScript build cache
+*.tsbuildinfo

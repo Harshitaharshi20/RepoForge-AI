@@ -99,6 +99,41 @@ Supports `--resume`, `--retry-failed`, `--pause-for-approval`, `--candidate-id`,
 
 ---
 
+---
+
+## Full-Stack Web Dashboard (`apps/api` + `apps/web`)
+
+The dashboard serves read-only repository intelligence, demand, assessment, verification, rejected challenge, and live AI/repair evidence alongside controlled factory execution.
+
+### Option A — Single-Server Local Mode (FastAPI serving built Vite static bundle)
+
+Build the frontend (if `apps/web/dist` is not built) and start FastAPI via `.venv`:
+
+```powershell
+npm --prefix apps/web run build
+.\.venv\Scripts\python.exe -m uvicorn apps.api.main:app --host 127.0.0.1 --port 8000
+```
+
+Open: `http://127.0.0.1:8000`
+
+### Option B — Split Development Servers (Vite HMR + FastAPI API)
+
+Terminal 1 (Backend API):
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn apps.api.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Terminal 2 (Frontend Dev Server with `/api` proxy to `:8000`):
+```powershell
+npm --prefix apps/web run dev -- --host 127.0.0.1 --port 5173
+```
+
+Open: `http://127.0.0.1:5173`
+
+*(By default, new factory runs use safe `offline_fixture` mode. Live Gemini runs require explicit authorization and server-side `GEMINI_API_KEY` in the API process environment.)*
+
+---
+
 ## Running Tests
 
 ```powershell

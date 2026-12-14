@@ -15,7 +15,12 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+dashboard = [
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+]
 dev = [
+    "httpx>=0.28",
     "pytest>=8.0",
 ]
 
