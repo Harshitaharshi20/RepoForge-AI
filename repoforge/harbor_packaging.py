@@ -127,6 +127,54 @@ def _instructions(spec):
     )
 
 
+def adapt_patch_to_archive(patch_bytes: bytes, archive_bytes: bytes) -> bytes:
+    """Match unified-diff hunk body line endings to each file's archived baseline EOL."""
+    archive_crlf: dict[str, bool] = {}
+    with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r:") as tar:
+        for member in tar:
+            if not member.isfile():
+                continue
+            handle = tar.extractfile(member)
+            if handle is None:
+                continue
+            raw = handle.read()
+            archive_crlf[member.name] = bool(
+                b"\r\n" in raw and b"\r" not in raw.replace(b"\r\n", b"")
+            )
+
+    adapted: list[bytes] = []
+    use_crlf = False
+    in_hunk = False
+    for line in patch_bytes.splitlines(keepends=True):
+        if line.startswith(b"diff --git "):
+            decoded = line.rstrip(b"\r\n").decode("utf-8", errors="replace")
+            match = re.fullmatch(r"diff --git a/([^ ]+) b/\1", decoded)
+            path = match[1] if match else ""
+            use_crlf = archive_crlf.get(path, False)
+            in_hunk = False
+            adapted.append(line)
+            continue
+        if line.startswith((b"--- ", b"+++ ")):
+            in_hunk = False
+            adapted.append(line)
+            continue
+        if line.startswith(b"@@ "):
+            in_hunk = True
+            adapted.append(line)
+            continue
+        if in_hunk and not line.startswith(b"\\ "):
+            if (
+                use_crlf
+                and line.endswith(b"\n")
+                and not line.endswith(b"\r\n")
+                and (line.startswith((b" ", b"-", b"+")) or line == b"\n")
+            ):
+                adapted.append(line[:-1] + b"\r\n")
+                continue
+        adapted.append(line)
+    return b"".join(adapted)
+
+
 def _check_reference_paths(patch, changed_functions, modes):
     allowed = {item[0] for item in changed_functions}
     seen = set()
@@ -332,8 +380,10 @@ def package_task(
     require(all(roots.intersection(safe_relative_path(name).parents) and safe_relative_path(name).suffix == ".py"
                 and name not in modes for name in additions), "Independent tests are outside indexed test scope.")
     pythonpath = ":".join(f"/workspace/{safe_relative_path(name)}" for name in index.config.source_roots)
+    packaged_reference = adapt_patch_to_archive(reference, archive)
+    packaged_reference_sha = digest(packaged_reference)
     files = render_package(
-        spec, reference, reference_sha, test_patch, test_sha, archive, archive_sha, python_version,
+        spec, packaged_reference, packaged_reference_sha, test_patch, test_sha, archive, archive_sha, python_version,
         requirements, pythonpath, sorted(additions), expected,
     )
     files.update({
@@ -347,7 +397,10 @@ def package_task(
         "source_issue": spec.issue_provenance.url, "repository": f"{spec.owner}/{spec.repo}",
         "specification_revision": spec.specification_revision, "specification_sha256": spec_sha,
         "approved_contract_fingerprint": fingerprint, "approved_contract_sha256": contract_sha,
-        "reference_patch_sha256": reference_sha, "test_patch_sha256": test_sha,
+        "reference_patch_sha256": packaged_reference_sha,
+        "evidence_reference_patch_sha256": reference_sha,
+        "reference_patch_line_endings_matched": packaged_reference != reference,
+        "test_patch_sha256": test_sha,
         "runtime_verification_sha256": verification_sha256, "baseline_archive_sha256": archive_sha,
         "environment": {"base_image": f"python:{python_version}-bookworm", "dependencies": requirements,
                         "verified_input_environment": env, "harbor_execution_verified": False},

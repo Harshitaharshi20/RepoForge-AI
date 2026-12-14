@@ -27,6 +27,8 @@ from repoforge.demand.reporter import write_demand_markdown_report
 from repoforge.demand.reporter import write_rejected_json
 from repoforge.demand.reporter import write_review_required_json
 from repoforge.demand.reporter import write_snapshot_json
+from repoforge.factory.orchestrator import FactoryConfig
+from repoforge.factory.orchestrator import run_factory
 from repoforge.generate.context_builder import DEFAULT_MAX_CONTEXT_CHARS
 from repoforge.generate.context_builder import DEFAULT_MAX_PROMPT_CHARS
 from repoforge.generate.context_builder import DEFAULT_MAX_REQUEST_BYTES
@@ -1560,4 +1562,154 @@ def repair_command(
         sys.exit(1)
     except OSError as exc:
         click.echo(f"Error: Filesystem failure during task repair: {exc}", err=True)
+        sys.exit(1)
+
+
+@main.command("factory")
+@click.option("--repo", "repo_path", required=True, type=click.Path(path_type=Path))
+@click.option("--expected-head", default=None, type=str)
+@click.option("--count", "requested_count", default=None, type=click.IntRange(min=1))
+@click.option("--candidate-id", "candidate_ids", multiple=True, type=str)
+@click.option("--issue-number", "issue_numbers", multiple=True, type=int)
+@click.option(
+    "--provider",
+    "provider_id",
+    default="mock",
+    show_default=True,
+    type=click.Choice(["mock", "replay", "gemini"], case_sensitive=False),
+)
+@click.option("--model", "model_id", default="mock-factory-v1", show_default=True, type=str)
+@click.option(
+    "--execution-mode",
+    "execution_mode",
+    default=None,
+    type=click.Choice(["offline_fixture", "replay", "live"], case_sensitive=False),
+)
+@click.option("--output", "output_dir", default=Path("artifacts/factory"), show_default=True, type=click.Path(path_type=Path))
+@click.option("--repo-index", "repo_index_path", default=None, type=click.Path(path_type=Path))
+@click.option("--snapshot", "snapshot_paths", multiple=True, type=click.Path(path_type=Path))
+@click.option("--demand-manifest", "demand_manifest_paths", multiple=True, type=click.Path(path_type=Path))
+@click.option("--review-required-demand", "review_demand_paths", multiple=True, type=click.Path(path_type=Path))
+@click.option("--assessment-dir", default=None, type=click.Path(path_type=Path))
+@click.option("--include-review-required", is_flag=True, default=False)
+@click.option("--design-decisions", "default_design_decisions_path", default=None, type=click.Path(path_type=Path))
+@click.option(
+    "--issue-contract",
+    "issue_contracts",
+    multiple=True,
+    type=str,
+    help="Per-issue human contract mapping in ISSUE=PATH form.",
+)
+@click.option("--fixtures-dir", default=None, type=click.Path(path_type=Path))
+@click.option("--replay-root", default=None, type=click.Path(path_type=Path))
+@click.option("--requirements", "requirements_path", default=None, type=click.Path(path_type=Path))
+@click.option("--resume", is_flag=True, default=False)
+@click.option("--retry-failed", is_flag=True, default=False)
+@click.option("--pause-for-approval", is_flag=True, default=False)
+@click.option("--max-chars", default=DEFAULT_MAX_CONTEXT_CHARS, show_default=True, type=int)
+@click.option("--max-source-files", default=8, show_default=True, type=int)
+@click.option("--max-test-files", default=4, show_default=True, type=int)
+@click.option("--max-prompt-chars", default=DEFAULT_MAX_PROMPT_CHARS, show_default=True, type=int)
+@click.option("--max-request-bytes", default=DEFAULT_MAX_REQUEST_BYTES, show_default=True, type=int)
+@click.option("--max-output-tokens", default=DEFAULT_MAX_OUTPUT_TOKENS, show_default=True, type=int)
+@click.option("--verify-timeout", default=180.0, show_default=True, type=click.FloatRange(min=1.0))
+@click.option("--allow-live", is_flag=True, default=False)
+@click.option("--allow-custom-output-dir", is_flag=True, default=False)
+def factory_command(
+    repo_path: Path,
+    expected_head: str | None,
+    requested_count: int | None,
+    candidate_ids: tuple[str, ...],
+    issue_numbers: tuple[int, ...],
+    provider_id: str,
+    model_id: str,
+    execution_mode: str | None,
+    output_dir: Path,
+    repo_index_path: Path | None,
+    snapshot_paths: tuple[Path, ...],
+    demand_manifest_paths: tuple[Path, ...],
+    review_demand_paths: tuple[Path, ...],
+    assessment_dir: Path | None,
+    include_review_required: bool,
+    default_design_decisions_path: Path | None,
+    issue_contracts: tuple[str, ...],
+    fixtures_dir: Path | None,
+    replay_root: Path | None,
+    requirements_path: Path | None,
+    resume: bool,
+    retry_failed: bool,
+    pause_for_approval: bool,
+    max_chars: int,
+    max_source_files: int,
+    max_test_files: int,
+    max_prompt_chars: int,
+    max_request_bytes: int,
+    max_output_tokens: int,
+    verify_timeout: float,
+    allow_live: bool,
+    allow_custom_output_dir: bool,
+) -> None:
+    """Execute or resume the unified automated RepoForge task factory."""
+    try:
+        contracts_by_issue: dict[int, Path] = {}
+        for item in issue_contracts:
+            if "=" not in item:
+                raise RepoForgeError(f"Invalid --issue-contract '{item}': expected ISSUE=PATH.")
+            raw_issue, raw_path = item.split("=", 1)
+            contracts_by_issue[int(raw_issue.strip())] = Path(raw_path.strip())
+
+        norm_provider = provider_id.lower()
+        resolved_mode = (
+            execution_mode.lower()
+            if execution_mode is not None
+            else ("live" if norm_provider == "gemini" else ("replay" if norm_provider == "replay" else "offline_fixture"))
+        )
+        validate_max_output_tokens(max_output_tokens)
+        cfg = FactoryConfig(
+            repo_path=repo_path,
+            expected_head=expected_head,
+            requested_count=requested_count,
+            candidate_ids=list(candidate_ids),
+            issue_numbers=list(issue_numbers),
+            provider_id=norm_provider,
+            model_id=model_id,
+            execution_mode=resolved_mode,  # type: ignore[arg-type]
+            output_dir=output_dir,
+            repo_index_path=repo_index_path,
+            snapshot_paths=list(snapshot_paths),
+            demand_manifest_paths=list(demand_manifest_paths),
+            review_demand_paths=list(review_demand_paths),
+            assessment_dir=assessment_dir,
+            include_review_required=include_review_required,
+            default_design_decisions_path=default_design_decisions_path,
+            design_decisions_by_issue=contracts_by_issue,
+            fixtures_dir=fixtures_dir,
+            replay_root=replay_root,
+            requirements_path=requirements_path,
+            resume=resume,
+            retry_failed=retry_failed,
+            pause_for_approval=pause_for_approval,
+            allow_live=allow_live,
+            allow_custom_output_dir=allow_custom_output_dir,
+            max_chars=max_chars,
+            max_source_files=max_source_files,
+            max_test_files=max_test_files,
+            max_prompt_chars=max_prompt_chars,
+            max_request_bytes=max_request_bytes,
+            max_output_tokens=max_output_tokens,
+            verify_timeout=verify_timeout,
+            protected_input_paths=_collect_protected_phase1_to_3_evidence(Path.cwd()),
+        )
+        res = run_factory(cfg, workspace_root=Path.cwd())
+        console.print(
+            f"Factory run '{res.state.run_id}' complete: counts={res.summary_report.state_counts}, "
+            f"integrity_verified={res.state.integrity_verified}, "
+            f"factory_run={res.report_paths['factory_run']}, "
+            f"factory_summary={res.report_paths['factory_summary']}"
+        )
+    except RepoForgeError as exc:
+        click.echo(f"Error: {exc}", err=True)
+        sys.exit(1)
+    except OSError as exc:
+        click.echo(f"Error: Filesystem failure during factory run: {exc}", err=True)
         sys.exit(1)

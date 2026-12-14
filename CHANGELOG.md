@@ -4,7 +4,13 @@ All notable changes to RepoForge AI are documented in this file.
 
 ## [Unreleased]
 
-### Hackathon MVP Milestone 6 — Phase A Complete (`5` Direct Docker Verified Tasks)
+### Phase B — Unified Automated Task Factory & Packaging Reproducibility
+
+- Added `repoforge.factory` (`models.py`, `state.py`, `providers.py`, `reporter.py`, `orchestrator.py`) and `python -m repoforge factory` CLI command connecting Engines 01–09 with resumable `factory_state.json`, approval holds, provider readiness checks (`check_provider_readiness` + `generate_scoped_reference_input`), and machine-readable `factory_run.json` / `factory_summary.json` reports.
+- Added `adapt_patch_to_archive` in `repoforge.harbor_packaging` to match newly exported `task/solution/reference.patch` hunk line endings to the exact archived `baseline.tar` bytes while preserving historical packages and `baseline.tar`; verified newly exported `#2679` bundle (`5bbaaeb44a6c`) as `DIRECT_DOCKER_VERIFIED` with `oracle_crlf_normalized_files: {}`.
+- Added orchestration tests (`tests/test_factory_orchestrator.py`) and CRLF/LF packaging test (`tests/test_harbor_packaging.py::test_adapt_patch_to_archive_matches_crlf_and_lf_files`).
+
+### Hackathon MVP Milestone 6 — Phase A Complete (`5` Direct Docker Verified Tasks, checkpoint `b7cec17`)
 
 - Extended `repoforge.reference.ReferenceEdit` with optional `keyword_only_flag_default: bool = False` under exact `bool = True.` / `bool = False.` contract scope verification (`tests/test_runtime_verification.py`).
 - Recovered `#2683` (`6efd2a02fe0c`), `#1428` (`3b59494ba4ff`), and `#3788` (`6ead3e219535`), replaced regression-conflicting `#2992` (`911995e6ffa0`, preserved untouched as `REGRESSION_CONFLICT` on `tests/test_info_dict.py`) with project-owner-approved `#2679` (`9766787f597f`, `Option(show_range=True)`), exported all Harbor bundles, and verified `#2683`, `#1428`, `#3788`, and `#2679` as `DIRECT_DOCKER_VERIFIED` alongside `#3022`.

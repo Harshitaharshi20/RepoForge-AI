@@ -1,12 +1,22 @@
+import io
 import json
 import subprocess
+import tarfile
 import tomllib
 from collections import Counter
 from types import SimpleNamespace
 
 import pytest
 
-from repoforge.harbor_packaging import GATES, _EVALUATE, _check_reference_paths, check_runtime, digest, render_package
+from repoforge.harbor_packaging import (
+    GATES,
+    _EVALUATE,
+    _check_reference_paths,
+    adapt_patch_to_archive,
+    check_runtime,
+    digest,
+    render_package,
+)
 from repoforge.intel.errors import RepoForgeError
 
 
@@ -89,3 +99,51 @@ def test_packaged_evaluator_reward_contract(tmp_path, monkeypatch, returncode, f
     result = json.loads((tmp_path / "evaluation.json").read_bytes())
     assert result["status"] == status
     assert result["pytest_exit_code"] == returncode
+
+
+def test_adapt_patch_to_archive_matches_crlf_and_lf_files():
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:") as tar:
+        for name, data in [
+            ("src/crlf_mod.py", b"line1\r\nline2\r\n"),
+            ("src/lf_mod.py", b"line1\nline2\n"),
+        ]:
+            info = tarfile.TarInfo(name=name)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    archive_bytes = buf.getvalue()
+
+    lf_patch = (
+        b"diff --git a/src/crlf_mod.py b/src/crlf_mod.py\n"
+        b"--- a/src/crlf_mod.py\n"
+        b"+++ b/src/crlf_mod.py\n"
+        b"@@ -1,2 +1,2 @@\n"
+        b" line1\n"
+        b"-line2\n"
+        b"+line2_new\n"
+        b"diff --git a/src/lf_mod.py b/src/lf_mod.py\n"
+        b"--- a/src/lf_mod.py\n"
+        b"+++ b/src/lf_mod.py\n"
+        b"@@ -1,2 +1,2 @@\n"
+        b" line1\n"
+        b"-line2\n"
+        b"+line2_new\n"
+    )
+    adapted = adapt_patch_to_archive(lf_patch, archive_bytes)
+    assert adapted == (
+        b"diff --git a/src/crlf_mod.py b/src/crlf_mod.py\n"
+        b"--- a/src/crlf_mod.py\n"
+        b"+++ b/src/crlf_mod.py\n"
+        b"@@ -1,2 +1,2 @@\n"
+        b" line1\r\n"
+        b"-line2\r\n"
+        b"+line2_new\r\n"
+        b"diff --git a/src/lf_mod.py b/src/lf_mod.py\n"
+        b"--- a/src/lf_mod.py\n"
+        b"+++ b/src/lf_mod.py\n"
+        b"@@ -1,2 +1,2 @@\n"
+        b" line1\n"
+        b"-line2\n"
+        b"+line2_new\n"
+    )
+    assert adapt_patch_to_archive(lf_patch, buf.getvalue()).endswith(b"+line2_new\n")

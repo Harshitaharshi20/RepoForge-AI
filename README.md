@@ -88,6 +88,15 @@ Options: `--design-decisions`, `--max-chars` (default `32000`), `--max-prompt-ch
 .\.venv\Scripts\python.exe -m repoforge repair --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 --source-package artifacts/tasks_live_v1_2/task-pallets-click-3022/6f5003194b94 --snapshot artifacts/demand/github_snapshot.json --snapshot artifacts/demand_search_open/github_snapshot.json --demand-manifest artifacts/demand_v2_1/candidates.json --demand-manifest artifacts/demand_search_open/candidates.json --design-decisions artifacts/design_decisions/click_3022_v2.json --review-findings artifacts/repair_requests/click_3022_6f5003194b94_review_findings.json --model gemini-3.5-flash-lite --max-output-tokens 8192 --prepare-only --repair-request-out artifacts/repair_requests/click_3022_repair_preflight.json
 ```
 
+### `factory` (`IMPLEMENTED`, `VERIFIED` offline — `repoforge-factory-v1`)
+
+```powershell
+# Run or safely resume the unified 10-stage automated task factory offline
+.\.venv\Scripts\python.exe -m repoforge factory --repo target/click --expected-head cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 --issue-number 2683 --issue-number 1428 --issue-number 3788 --issue-number 2679 --issue-number 2992 --issue-number 3077 --provider mock --model offline-fixture-v1 --execution-mode offline_fixture --repo-index artifacts/repo_index.json --snapshot artifacts/demand/github_snapshot.json --snapshot artifacts/demand_search_open/github_snapshot.json --demand-manifest artifacts/demand_v2_1/candidates.json --demand-manifest artifacts/demand_search_open/candidates.json --review-required-demand artifacts/demand_v2_1/review_required.json --review-required-demand artifacts/demand_search_open/review_required.json --assessment-dir artifacts/assessment_v1_1 --include-review-required --fixtures-dir fixtures/milestone6 --max-chars 200000 --max-source-files 24 --max-test-files 10 --max-prompt-chars 280000 --max-request-bytes 360000 --output artifacts/factory
+```
+
+Supports `--resume`, `--retry-failed`, `--pause-for-approval`, `--candidate-id`, `--issue-number`, `--count`, `--execution-mode [offline_fixture|replay|live]`, `--provider [mock|replay|gemini]`, and writes persisted `factory_state.json`, `factory_run.json`, `factory_summary.json`, and `factory_report.md`.
+
 ---
 
 ## Running Tests

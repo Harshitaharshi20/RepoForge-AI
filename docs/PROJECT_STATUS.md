@@ -1,6 +1,6 @@
 # RepoForge AI — Project Status
 
-**Checkpoint**: `9bb0348` (+ Milestone 6 Phase A complete: `#3022`, `#2683`, `#1428`, `#3788`, `#2679` `DIRECT_DOCKER_VERIFIED`; `#2992` preserved as `REGRESSION_CONFLICT`, awaiting review)
+**Checkpoint**: `b7cec17` (+ Phase B Unified Automated Task Factory & CRLF/LF Packaging Reproducibility awaiting review)
 **Target Repository**: `https://github.com/pallets/click` (`target/click`, Click `8.5.1`)  
 **Pinned Baseline Commit**: `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`
 
@@ -8,7 +8,7 @@
 
 ## 1. Milestone Status Summary
 
-Milestone 6 Phase A is complete across **5 distinct validated Click tasks** (`#3022`, `#2683`, `#1428`, `#3788`, and replacement `#2679`, all `DIRECT_DOCKER_VERIFIED` under `repoforge.direct_docker`). Click `#2992` (`911995e6ffa0`) is preserved untouched in `artifacts/milestone6/verification/2992/` as documented evidence of regression detection (`4` `tests/test_info_dict.py` exact-dict equality failures) and was replaced by project-owner-approved `#2679` (`Option(show_range=True)`). Official `harbor` CLI runtime remains unverified (`CONFIG_NFT_FIB_INET` kernel limit). Click `#2771` remains deferred.
+Phase B Unified Automated Task Factory (`repoforge.factory`, CLI `python -m repoforge factory`) connects Engines 01–09 into a resumable pipeline (`pending | running | awaiting_approval | passed | failed | blocked | packaged`) writing `factory_state.json`, `factory_run.json`, `factory_summary.json`, and `factory_report.md`. In offline Click batch demonstration (`run_id=49e9454d8ef3`), `#2683`, `#1428`, `#3788`, and `#2679` completed end-to-end packaging (`packaged=4`), `#2992` failed the non-regression gate cleanly (`failed=1`), `#3077` was excluded without forcing eligibility (`failed=1`), and newly exported `#2679` Harbor bundle (`5bbaaeb44a6c`) passed `DIRECT_DOCKER_VERIFIED` with `oracle_crlf_normalized_files: {}` via `adapt_patch_to_archive`. Official `harbor` CLI runtime remains unverified (`CONFIG_NFT_FIB_INET` kernel limit). Click `#2771` remains deferred.
 
 | Milestone | Status | Notes |
 | --- | --- | --- |
@@ -23,7 +23,8 @@ Milestone 6 Phase A is complete across **5 distinct validated Click tasks** (`#3
 | Click #3022 specification | `APPROVED_FOR_TEST_GENERATION` | Revision `64d3883e26d4` passed the existing validator and gate using a Codex-authored offline response. All 11 clauses have planned verification coverage. |
 | Engines 06–07: Baseline workspace and independent tests | `IMPLEMENTED`, `VERIFIED` for the local baseline run | 11 pytest functions, 71 cases. The clean copy produced 36 expected assertion failures and 35 passes. Workspace copy and cleanup verified with target integrity checks. |
 | Engines 05 and 08: Offline reference and runtime verification | `IMPLEMENTED`, `VERIFIED` (`5/5` benchmark set passing; `#2992` preserved as `REGRESSION_CONFLICT`) | Click `#3022` (`64d3883e26d4`), `#2683` (`6efd2a02fe0c`), `#1428` (`3b59494ba4ff`), `#3788` (`6ead3e219535`), and `#2679` (`9766787f597f`) passed NOP, Oracle, full `2356 passed` Click regression, constraints, integrity, and killed mutations; `#2992` (`911995e6ffa0`) preserved failing `4` `tests/test_info_dict.py` exact-equality checks |
-| Engine 09: Harbor packaging | `DIRECT_DOCKER_VERIFIED` (`5/5`: `#3022`, `#2683`, `#1428`, `#3788`, `#2679`) | Deterministic Harbor bundles exported and `DIRECT_DOCKER_VERIFIED` in network-isolated disposable `linux/amd64` containers (`nop` reward `0`, `oracle` reward `1`, `--oracle-lf-path` CRLF normalization verified against `baseline.tar`). Official `harbor` runtime remains `NOT_VERIFIED` (`CONFIG_NFT_FIB_INET`) |
+| Engine 09: Harbor packaging | `DIRECT_DOCKER_VERIFIED` (`5/5`: `#3022`, `#2683`, `#1428`, `#3788`, `#2679` + Phase B CRLF-free `5bbaaeb44a6c`) | `adapt_patch_to_archive` aligns `task/solution/reference.patch` EOLs to archived `baseline.tar` bytes without mutating `target/click` or historical bundles; newly exported `5bbaaeb44a6c` passed Direct Docker (`nop` reward `0`, `oracle` reward `1`) with `oracle_crlf_normalized_files: {}`. Official `harbor` runtime remains `NOT_VERIFIED` (`CONFIG_NFT_FIB_INET`) |
+| Unified Factory (`repoforge.factory`) | `IMPLEMENTED`, `VERIFIED` offline (`repoforge-factory-v1`) | Resumable 10-stage orchestrator (`python -m repoforge factory`), AI provider readiness & `ReferenceInput` adapters, persisted `factory_state.json` / `factory_run.json` / `factory_summary.json` / `factory_report.md`; Click offline demo `49e9454d8ef3` (`4` packaged, `1` failed regression `#2992`, `1` rejected excluded `#3077`) |
 
 Milestones 2 and 3 verification with Python 3.13.1 and pytest 9.2.0 produced **10 focused passes** and **104 full-suite passes, 1 skipped**. The existing Windows OS symlink test skipped because the process lacked symlink creation privileges.
 
