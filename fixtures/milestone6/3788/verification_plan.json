@@ -1,0 +1,17 @@
+{
+  "reviewed_reference_sha256": "3c977200fc2000a5016736e331517da348f0101f1bf8aa5e280aba6c418060fa",
+  "reviewed_by": "Codex",
+  "review": "CVP-001. The approved keyword-only boolean defaults to False. Changes are limited to argument construction, generated usage pieces and help row selection. Parsing, callbacks, diagnostics, completion and info-dict methods are retained.",
+  "mutations": [
+    {
+      "id": "visible_usage_metavar",
+      "expected_test": "test_generated_help",
+      "edit": {
+        "path": "src/click/core.py",
+        "function": "Argument.get_usage_pieces",
+        "before": "        if self.hidden:\n            return []\n        return [self.make_metavar(ctx)]\n",
+        "after": "        return [self.make_metavar(ctx)]\n"
+      }
+    }
+  ]
+}

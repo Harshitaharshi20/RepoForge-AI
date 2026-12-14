@@ -1,0 +1,66 @@
+{
+  "schema_version": "1.2.0",
+  "candidate_id": "cand-pallets-click-2683",
+  "baseline_head_sha": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "specification_revision": "1",
+  "decisions": [
+    {
+      "decision_id": "HD-001",
+      "clause_id": "CL-CLICK-2683-001",
+      "statement": "Replace %(prog)s with the current Context.command_path in full help and epilog for root, nested, and renamed invocations.",
+      "decision_category": "behavioral",
+      "authorized_scope": [
+        "Replace %(prog)s with the current Context.command_path in full help and epilog for root, nested, and renamed invocations."
+      ],
+      "behavioral_dimensions": [
+        "observable_behavior"
+      ],
+      "required_verification_method": "unit_test",
+      "specification_revision": "1",
+      "applies_to_requirement_ids": [],
+      "applies_to_question_ids": [],
+      "applies_to_assumption_topics": [],
+      "rationale": "Benchmark decisions for preserved Click issue #2683.",
+      "approved_by": "RepoForge AI project owner, explicit Milestone 6 approval"
+    },
+    {
+      "decision_id": "HD-002",
+      "clause_id": "CL-CLICK-2683-002",
+      "statement": "Preserve unknown placeholders, version placeholders, literal percentages, short help, wrapping, and indentation.",
+      "decision_category": "behavioral",
+      "authorized_scope": [
+        "Preserve unknown placeholders, version placeholders, literal percentages, short help, wrapping, and indentation."
+      ],
+      "behavioral_dimensions": [
+        "observable_behavior"
+      ],
+      "required_verification_method": "unit_test",
+      "specification_revision": "1",
+      "applies_to_requirement_ids": [],
+      "applies_to_question_ids": [],
+      "applies_to_assumption_topics": [],
+      "rationale": "Benchmark decisions for preserved Click issue #2683.",
+      "approved_by": "RepoForge AI project owner, explicit Milestone 6 approval"
+    },
+    {
+      "decision_id": "HD-003",
+      "clause_id": "CL-CLICK-2683-003",
+      "statement": "Keep changes scoped to the approved commands and parameters. Preserve dependencies, existing tests, and the pinned original repository.",
+      "decision_category": "scope_guard",
+      "authorized_scope": [
+        "Keep changes scoped to the approved commands and parameters. Preserve dependencies, existing tests, and the pinned original repository."
+      ],
+      "behavioral_dimensions": [
+        "scope"
+      ],
+      "required_verification_method": "static_check",
+      "specification_revision": "1",
+      "applies_to_requirement_ids": [],
+      "applies_to_question_ids": [],
+      "applies_to_assumption_topics": [],
+      "rationale": "Benchmark decisions for preserved Click issue #2683.",
+      "approved_by": "RepoForge AI project owner, explicit Milestone 6 approval"
+    }
+  ],
+  "decision_set_fingerprint": "a28bfc168b8053d9805dff53c10e4bc72fa4f14add8e4bde494a0a14711d6ada"
+}

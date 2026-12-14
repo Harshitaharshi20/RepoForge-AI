@@ -1,0 +1,17 @@
+{
+  "reviewed_reference_sha256": "900ddc0f222d02a37cb16109af7ab89ee3765128d98e7320bc414c848bf88525",
+  "reviewed_by": "Codex",
+  "review": "CVP-001. Full help and epilog replace only the approved token at render time and still use the existing formatter. Short help, version handling and signatures remain intact.",
+  "mutations": [
+    {
+      "id": "unexpanded_epilog",
+      "expected_test": "test_full_help_and_epilog",
+      "edit": {
+        "path": "src/click/core.py",
+        "function": "Command.format_epilog",
+        "before": "            epilog = inspect.cleandoc(self.epilog)\n            epilog = epilog.replace(\"%(prog)s\", ctx.command_path)\n",
+        "after": "            epilog = inspect.cleandoc(self.epilog)\n"
+      }
+    }
+  ]
+}

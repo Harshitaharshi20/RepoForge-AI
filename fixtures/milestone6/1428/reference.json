@@ -1,0 +1,20 @@
+{
+  "authored_by": "Codex",
+  "method": "offline_authored_replacement",
+  "independent_agent_separation": false,
+  "edits": [
+    {
+      "path": "src/click/types.py",
+      "function": "Path.__init__",
+      "before": "        self.exists = exists\n",
+      "after": "        if exists and must_not_exist:\n            raise ValueError(\"exists and must_not_exist cannot both be true\")\n        self.must_not_exist = must_not_exist\n        self.exists = exists\n",
+      "keyword_only_flag": "must_not_exist"
+    },
+    {
+      "path": "src/click/types.py",
+      "function": "Path.convert",
+      "before": "        if not is_dash:\n            if self.resolve_path:\n                rv = os.path.realpath(rv)\n",
+      "after": "        if not is_dash:\n            if self.must_not_exist:\n                try:\n                    os.lstat(rv)\n                except FileNotFoundError:\n                    pass\n                except (OSError, ValueError) as exc:\n                    self.fail(\n                        _(\"Cannot determine whether {filename!r} exists: {error}\").format(\n                            filename=format_filename(value), error=exc\n                        ),\n                        param,\n                        ctx,\n                    )\n                else:\n                    self.fail(\n                        _(\"{name} {filename!r} already exists.\").format(\n                            name=self.name.title(), filename=format_filename(value)\n                        ),\n                        param,\n                        ctx,\n                    )\n\n                if self.resolve_path:\n                    rv = os.path.realpath(rv)\n\n                return self.coerce_path_result(rv)\n\n            if self.resolve_path:\n                rv = os.path.realpath(rv)\n"
+    }
+  ]
+}

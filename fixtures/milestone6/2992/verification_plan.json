@@ -1,0 +1,17 @@
+{
+  "reviewed_reference_sha256": "705fbc3eadd37f41c92d965f94d45312261834f672e1155af3fc9c7eaf46e9d4",
+  "reviewed_by": "Codex",
+  "review": "CVP-001. The sole added key is the result of the command usage hook in the given context. Existing keys, signature and group recursion are retained. Exact dictionary snapshots in the existing suite are expected to detect the added key.",
+  "mutations": [
+    {
+      "id": "missing_usage_field",
+      "expected_test": "test_root_and_nested_usage",
+      "edit": {
+        "path": "src/click/core.py",
+        "function": "Command.to_info_dict",
+        "before": "            \"name\": self.name,\n            \"usage\": self.get_usage(ctx),\n",
+        "after": "            \"name\": self.name,\n"
+      }
+    }
+  ]
+}

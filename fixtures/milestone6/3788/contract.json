@@ -1,0 +1,67 @@
+{
+  "schema_version": "1.2.0",
+  "candidate_id": "cand-pallets-click-3788",
+  "baseline_head_sha": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "specification_revision": "1",
+  "decisions": [
+    {
+      "decision_id": "HD-001",
+      "clause_id": "CL-CLICK-3788-001",
+      "statement": "Argument hidden=False preserves default help. When enabled, omit the argument help row and generated usage metavar while preserving explicit custom usage.",
+      "decision_category": "behavioral",
+      "authorized_scope": [
+        "Argument hidden=False preserves default help. When enabled, omit the argument help row and generated usage metavar while preserving explicit custom usage.",
+        "src/click/core.py::Argument.__init__ accepts keyword-only hidden: bool = False."
+      ],
+      "behavioral_dimensions": [
+        "observable_behavior"
+      ],
+      "required_verification_method": "unit_test",
+      "specification_revision": "1",
+      "applies_to_requirement_ids": [],
+      "applies_to_question_ids": [],
+      "applies_to_assumption_topics": [],
+      "rationale": "Benchmark decisions for preserved Click issue #3788.",
+      "approved_by": "RepoForge AI project owner, explicit Milestone 6 approval"
+    },
+    {
+      "decision_id": "HD-002",
+      "clause_id": "CL-CLICK-3788-002",
+      "statement": "Preserve parsing and required validation, callback values, error diagnostics, shell completion, and introspection for hidden arguments.",
+      "decision_category": "behavioral",
+      "authorized_scope": [
+        "Preserve parsing and required validation, callback values, error diagnostics, shell completion, and introspection for hidden arguments."
+      ],
+      "behavioral_dimensions": [
+        "observable_behavior"
+      ],
+      "required_verification_method": "unit_test",
+      "specification_revision": "1",
+      "applies_to_requirement_ids": [],
+      "applies_to_question_ids": [],
+      "applies_to_assumption_topics": [],
+      "rationale": "Benchmark decisions for preserved Click issue #3788.",
+      "approved_by": "RepoForge AI project owner, explicit Milestone 6 approval"
+    },
+    {
+      "decision_id": "HD-003",
+      "clause_id": "CL-CLICK-3788-003",
+      "statement": "Keep changes scoped to the approved commands and parameters. Preserve dependencies, existing tests, and the pinned original repository.",
+      "decision_category": "scope_guard",
+      "authorized_scope": [
+        "Keep changes scoped to the approved commands and parameters. Preserve dependencies, existing tests, and the pinned original repository."
+      ],
+      "behavioral_dimensions": [
+        "scope"
+      ],
+      "required_verification_method": "static_check",
+      "specification_revision": "1",
+      "applies_to_requirement_ids": [],
+      "applies_to_question_ids": [],
+      "applies_to_assumption_topics": [],
+      "rationale": "Benchmark decisions for preserved Click issue #3788.",
+      "approved_by": "RepoForge AI project owner, explicit Milestone 6 approval"
+    }
+  ],
+  "decision_set_fingerprint": "9d54ac760de7e21be49387c7a54c76f3e0612bf52f5b738f60ad9359d376e31e"
+}

@@ -2,6 +2,7 @@
 
 import ast
 from collections import Counter
+from collections.abc import Set
 from difflib import unified_diff
 from pathlib import Path
 from typing import Literal
@@ -20,6 +21,7 @@ class ReferenceEdit(BaseModel):
     function: str
     before: str = Field(min_length=1)
     after: str = Field(min_length=1)
+    keyword_only_flag: str | None = Field(default=None, pattern=r"^[A-Za-z_][A-Za-z_0-9]*$")
 
 
 class ReferenceInput(BaseModel):
@@ -32,6 +34,12 @@ class ReferenceInput(BaseModel):
 
 
 def _function(tree, name):
+    *parents, name = name.split(".")
+    for parent in parents:
+        classes = [node for node in tree.body if isinstance(node, ast.ClassDef) and node.name == parent]
+        if len(classes) != 1:
+            raise RepoForgeError(f"Expected one baseline class named {parent!r}.")
+        tree = classes[0]
     matches = [
         node for node in tree.body
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == name
@@ -48,8 +56,8 @@ def _imports(tree):
     )
 
 
-def replace_function_body(source: str, edit: ReferenceEdit) -> str:
-    """Check a unique whole-line edit inside a function body and preserve its API."""
+def replace_function_body(source: str, edit: ReferenceEdit, *, allowed_flag: str | None = None) -> str:
+    """Check a unique body edit and allow only an authorized constructor flag."""
     tree = ast.parse(source)
     function = _function(tree, edit.function)
     lines = source.splitlines(keepends=True)
@@ -64,6 +72,22 @@ def replace_function_body(source: str, edit: ReferenceEdit) -> str:
     ):
         raise RepoForgeError(f"Edit must match a unique whole-line region in {edit.function!r}.")
     changed = "".join(lines[:start]) + body.replace(edit.before, edit.after) + "".join(lines[end:])
+    flag = edit.keyword_only_flag
+    if flag is not None:
+        if flag != allowed_flag or not edit.function.endswith(".__init__"):
+            raise RepoForgeError("Reference flag is outside the approved constructor scope.")
+        args = function.args
+        if args.kwarg is not None:
+            insertion = args.kwarg.lineno - 1
+        else:
+            insertion = start - 1
+        if insertion <= function.lineno - 1:
+            raise RepoForgeError("Reference constructor flag requires a multiline signature.")
+        indent = " " * (function.col_offset + 4)
+        separator = f"{indent}*,\n" if not args.kwonlyargs and args.vararg is None else ""
+        changed_lines = changed.splitlines(keepends=True)
+        changed_lines.insert(insertion, f"{separator}{indent}{flag}: bool = False,\n")
+        changed = "".join(changed_lines)
     if changed == source:
         raise RepoForgeError("Reference edit makes no change.")
     new_tree = ast.parse(changed)
@@ -73,6 +97,9 @@ def replace_function_body(source: str, edit: ReferenceEdit) -> str:
         raise RepoForgeError("Reference introduces new imports.")
     if ast.get_docstring(function) != ast.get_docstring(new_function):
         raise RepoForgeError("Reference alters the function docstring.")
+    if flag is not None:
+        function.args.kwonlyargs.append(ast.arg(arg=flag, annotation=ast.Name(id="bool", ctx=ast.Load())))
+        function.args.kw_defaults.append(ast.Constant(value=False))
     function.body = [ast.Pass()]
     new_function.body = [ast.Pass()]
     if ast.dump(tree) != ast.dump(new_tree):
@@ -82,6 +109,7 @@ def replace_function_body(source: str, edit: ReferenceEdit) -> str:
 
 def apply_reference(
     checkout: Path, edits: list[ReferenceEdit], scope: set[tuple[str, str]],
+    *, authorized_flag_scopes: Set[str] = frozenset(),
 ) -> str:
     """Apply validated edits in an owned workspace and export their canonical LF diff."""
     originals = {}
@@ -102,7 +130,10 @@ def apply_reference(
             if originals[edit.path].replace("\n", endings[edit.path]).encode("utf-8") != raw:
                 raise RepoForgeError(f"Reference source has mixed line endings: {edit.path}")
         source = changes.get(edit.path, originals[edit.path])
-        changes[edit.path] = replace_function_body(source, edit)
+        permission = f"{edit.path}::{edit.function} accepts keyword-only {edit.keyword_only_flag}: bool = False."
+        changes[edit.path] = replace_function_body(
+            source, edit, allowed_flag=edit.keyword_only_flag if permission in authorized_flag_scopes else None,
+        )
 
     sections = []
     for name, changed in sorted(changes.items()):

@@ -1,0 +1,21 @@
+{
+  "authored_by": "Codex offline authored fixture",
+  "files": [
+    {
+      "path": "tests/test_repoforge_2683.py",
+      "source": "import click\nimport pytest\nfrom click.testing import CliRunner\n\n\n@pytest.mark.parametrize(\"name\", [\"tool\", \"python -m tool\"])\ndef test_full_help_and_epilog(name):\n    @click.group()\n    def cli():\n        pass\n\n    @cli.command(help=\"Run %(prog)s safely.\", epilog=\"Try %(prog)s again.\")\n    def child():\n        pass\n\n    runner = CliRunner()\n    result = runner.invoke(cli, [\"child\", \"--help\"], prog_name=name)\n    assert result.exit_code == 0\n    assert f\"Run {name} child safely.\" in result.output\n    assert f\"Try {name} child again.\" in result.output\n\n\ndef test_percentages_and_short_help():\n    help_text = \"%(prog)s has 100% coverage and %(unknown)s, %(version)s.\"\n    command = click.Command(\"serve\", help=help_text)\n    ctx = click.Context(command, info_name=\"renamed\")\n    assert command.get_short_help_str() == help_text\n    help_output = command.get_help(ctx)\n    assert \"renamed has 100% coverage and %(unknown)s, %(version)s.\" in help_output\n\n\ndef test_formatter_still_wraps_and_indents():\n    pattern = \"First paragraph.\\n\\n\\b\\n    call %(prog)s\\n    second line\"\n    command = click.Command(\"serve\", help=pattern, epilog=pattern)\n    literal = click.Command(\"serve\", help=pattern.replace(\"%(prog)s\", \"renamed\"),\n                            epilog=pattern.replace(\"%(prog)s\", \"renamed\"))\n    actual = command.get_help(click.Context(command, info_name=\"renamed\", terminal_width=24))\n    expected = literal.get_help(click.Context(literal, info_name=\"renamed\", terminal_width=24))\n    assert actual == expected\n",
+      "scenarios_by_test": {
+        "test_full_help_and_epilog": [
+          "TS-001"
+        ],
+        "test_percentages_and_short_help": [
+          "TS-001",
+          "TS-002"
+        ],
+        "test_formatter_still_wraps_and_indents": [
+          "TS-002"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "schema_version": "1.2.0",
+  "candidate_id": "cand-pallets-click-1428",
+  "baseline_head_sha": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "specification_revision": "1",
+  "decisions": [
+    {
+      "decision_id": "HD-001",
+      "clause_id": "CL-CLICK-1428-001",
+      "statement": "Path must_not_exist=False preserves the existing default. When enabled, reject existing files, directories, and symlinks, including dangling symlinks.",
+      "decision_category": "behavioral",
+      "authorized_scope": [
+        "Path must_not_exist=False preserves the existing default. When enabled, reject existing files, directories, and symlinks, including dangling symlinks.",
+        "src/click/types.py::Path.__init__ accepts keyword-only must_not_exist: bool = False."
+      ],
+      "behavioral_dimensions": [
+        "observable_behavior"
+      ],
+      "required_verification_method": "unit_test",
+      "specification_revision": "1",
+      "applies_to_requirement_ids": [],
+      "applies_to_question_ids": [],
+      "applies_to_assumption_topics": [],
+      "rationale": "Benchmark decisions for preserved Click issue #1428.",
+      "approved_by": "RepoForge AI project owner, explicit Milestone 6 approval"
+    },
+    {
+      "decision_id": "HD-002",
+      "clause_id": "CL-CLICK-1428-002",
+      "statement": "Accept missing paths under the existing applicable checks. Reject conflicting exists=True configuration and clearly report errors that prevent reliable existence checks.",
+      "decision_category": "behavioral",
+      "authorized_scope": [
+        "Accept missing paths under the existing applicable checks. Reject conflicting exists=True configuration and clearly report errors that prevent reliable existence checks."
+      ],
+      "behavioral_dimensions": [
+        "observable_behavior"
+      ],
+      "required_verification_method": "unit_test",
+      "specification_revision": "1",
+      "applies_to_requirement_ids": [],
+      "applies_to_question_ids": [],
+      "applies_to_assumption_topics": [],
+      "rationale": "Benchmark decisions for preserved Click issue #1428.",
+      "approved_by": "RepoForge AI project owner, explicit Milestone 6 approval"
+    },
+    {
+      "decision_id": "HD-003",
+      "clause_id": "CL-CLICK-1428-003",
+      "statement": "Keep changes scoped to the approved commands and parameters. Preserve dependencies, existing tests, and the pinned original repository. The Path check performs no filesystem writes and provides no race-free overwrite prevention.",
+      "decision_category": "scope_guard",
+      "authorized_scope": [
+        "Keep changes scoped to the approved commands and parameters. Preserve dependencies, existing tests, and the pinned original repository. The Path check performs no filesystem writes and provides no race-free overwrite prevention."
+      ],
+      "behavioral_dimensions": [
+        "scope"
+      ],
+      "required_verification_method": "static_check",
+      "specification_revision": "1",
+      "applies_to_requirement_ids": [],
+      "applies_to_question_ids": [],
+      "applies_to_assumption_topics": [],
+      "rationale": "Benchmark decisions for preserved Click issue #1428.",
+      "approved_by": "RepoForge AI project owner, explicit Milestone 6 approval"
+    }
+  ],
+  "decision_set_fingerprint": "033566f3a479d6167cb78ac997f76dcccd68e502c9a5f0d95da260fea6ef6619"
+}

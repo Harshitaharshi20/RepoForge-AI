@@ -1,0 +1,19 @@
+{
+  "authored_by": "Codex",
+  "method": "offline_authored_replacement",
+  "independent_agent_separation": false,
+  "edits": [
+    {
+      "path": "src/click/core.py",
+      "function": "Command.format_help_text",
+      "before": "            text = inspect.cleandoc(self.help).partition(\"\\f\")[0]\n",
+      "after": "            text = inspect.cleandoc(self.help).partition(\"\\f\")[0]\n            text = text.replace(\"%(prog)s\", ctx.command_path)\n"
+    },
+    {
+      "path": "src/click/core.py",
+      "function": "Command.format_epilog",
+      "before": "            epilog = inspect.cleandoc(self.epilog)\n",
+      "after": "            epilog = inspect.cleandoc(self.epilog)\n            epilog = epilog.replace(\"%(prog)s\", ctx.command_path)\n"
+    }
+  ]
+}

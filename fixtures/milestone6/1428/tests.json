@@ -1,0 +1,26 @@
+{
+  "authored_by": "Codex offline authored fixture",
+  "files": [
+    {
+      "path": "tests/test_repoforge_1428.py",
+      "source": "import inspect\nimport os\nfrom pathlib import Path\n\nimport click\nimport pytest\n\n\ndef new_type(**options):\n    assert \"must_not_exist\" in inspect.signature(click.Path).parameters\n    return click.Path(must_not_exist=True, **options)\n\n\n@pytest.mark.parametrize(\"kind\", [\"file\", \"directory\", \"symlink\", \"dangling\"])\ndef test_reject_existing(kind, tmp_path, monkeypatch):\n    target = tmp_path / \"target\"\n    value = tmp_path / \"entry\"\n    path_type = new_type(resolve_path=True)\n    if kind == \"file\":\n        value.write_text(\"keep\")\n    elif kind == \"directory\":\n        value.mkdir()\n    else:\n        if kind == \"symlink\":\n            target.write_text(\"keep\")\n        try:\n            value.symlink_to(target)\n        except OSError as exc:\n            if getattr(exc, \"winerror\", None) != 1314:\n                raise\n            # Simulate an existing link entry on Windows without symlink privilege.\n            original_lstat = os.lstat\n            marker = original_lstat(tmp_path)\n            def link_stat(path, *args, **kwargs):\n                if path == str(value):\n                    return marker\n                return original_lstat(path, *args, **kwargs)\n            with monkeypatch.context() as scoped:\n                scoped.setattr(os, \"lstat\", link_stat)\n                with pytest.raises(click.BadParameter, match=\"already exists\"):\n                    path_type.convert(str(value), None, None)\n            return\n    with pytest.raises(click.BadParameter, match=\"already exists\"):\n        path_type.convert(str(value), None, None)\n    if kind == \"file\":\n        assert value.read_text() == \"keep\"\n    elif kind == \"directory\":\n        assert value.is_dir()\n    else:\n        assert value.is_symlink()\n        assert target.exists() == (kind == \"symlink\")\n\n\ndef test_missing_and_standard_stream(tmp_path):\n    value = tmp_path / \"new\"\n    path_type = new_type(path_type=Path, allow_dash=True)\n    assert path_type.convert(str(value), None, None) == value\n    assert path_type.convert(\"-\", None, None) == Path(\"-\")\n    assert not value.exists()\n\n\ndef test_conflict():\n    with pytest.raises(ValueError, match=\"must_not_exist\"):\n        new_type(exists=True)\n\n\ndef test_uncertain_existence(tmp_path, monkeypatch):\n    path_type = new_type()\n    value = str(tmp_path / \"unreadable\")\n    original_lstat = os.lstat\n    def inaccessible(path, *args, **kwargs):\n        if path == value:\n            raise PermissionError(\"permission denied\")\n        return original_lstat(path, *args, **kwargs)\n    monkeypatch.setattr(os, \"lstat\", inaccessible)\n    with pytest.raises(click.BadParameter, match=\"Cannot determine\"):\n        path_type.convert(value, None, None)\n\n\ndef test_default_behavior(tmp_path):\n    assert click.Path().convert(str(tmp_path), None, None) == str(tmp_path)\n    missing = str(tmp_path / \"missing\")\n    assert click.Path().convert(missing, None, None) == missing\n    with pytest.raises(click.BadParameter, match=\"does not exist\"):\n        click.Path(exists=True).convert(missing, None, None)\n",
+      "scenarios_by_test": {
+        "test_reject_existing": [
+          "TS-001"
+        ],
+        "test_missing_and_standard_stream": [
+          "TS-002"
+        ],
+        "test_conflict": [
+          "TS-002"
+        ],
+        "test_uncertain_existence": [
+          "TS-002"
+        ],
+        "test_default_behavior": [
+          "TS-001"
+        ]
+      }
+    }
+  ]
+}

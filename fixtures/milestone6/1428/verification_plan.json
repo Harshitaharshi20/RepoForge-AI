@@ -1,0 +1,17 @@
+{
+  "reviewed_reference_sha256": "f845568e8b2438c6908aabedd947df1fa2d0441e9e37412c59946ac59728a933",
+  "reviewed_by": "Codex",
+  "review": "CVP-001. Only Path.__init__ and Path.convert change. The approved keyword-only boolean defaults to False and leaves prior positional arguments intact. lstat checks the original entry even with resolve_path enabled. The code does not write to the filesystem or promise atomic overwrite protection.",
+  "mutations": [
+    {
+      "id": "allow_existing_paths",
+      "expected_test": "test_reject_existing",
+      "edit": {
+        "path": "src/click/types.py",
+        "function": "Path.convert",
+        "before": "        if not is_dash:\n            if self.must_not_exist:\n                try:\n                    os.lstat(rv)\n                except FileNotFoundError:\n                    pass\n                except (OSError, ValueError) as exc:\n                    self.fail(\n                        _(\"Cannot determine whether {filename!r} exists: {error}\").format(\n                            filename=format_filename(value), error=exc\n                        ),\n                        param,\n                        ctx,\n                    )\n                else:\n                    self.fail(\n                        _(\"{name} {filename!r} already exists.\").format(\n                            name=self.name.title(), filename=format_filename(value)\n                        ),\n                        param,\n                        ctx,\n                    )\n\n                if self.resolve_path:\n                    rv = os.path.realpath(rv)\n\n                return self.coerce_path_result(rv)\n\n            if self.resolve_path:\n                rv = os.path.realpath(rv)\n",
+        "after": "        if not is_dash:\n            if self.must_not_exist:\n                try:\n                    os.lstat(rv)\n                except FileNotFoundError:\n                    pass\n                except (OSError, ValueError) as exc:\n                    self.fail(\n                        _(\"Cannot determine whether {filename!r} exists: {error}\").format(\n                            filename=format_filename(value), error=exc\n                        ),\n                        param,\n                        ctx,\n                    )\n                else:\n                    return self.coerce_path_result(rv)\n\n                if self.resolve_path:\n                    rv = os.path.realpath(rv)\n\n                return self.coerce_path_result(rv)\n\n            if self.resolve_path:\n                rv = os.path.realpath(rv)\n"
+      }
+    }
+  ]
+}

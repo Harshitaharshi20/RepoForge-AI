@@ -4,7 +4,7 @@ from hashlib import sha256
 import pytest
 
 from repoforge.intel.errors import RepoForgeError
-from repoforge.reference import ReferenceEdit, replace_function_body
+from repoforge.reference import ReferenceEdit, apply_reference, replace_function_body
 from repoforge.test_generation import _render_additions
 from repoforge.verification import (
     mutation_killed, nop_passed, oracle_passed, read_test_additions, regression_passed,
@@ -24,6 +24,33 @@ def test_reference_edit_preserves_declarations_and_rejects_new_imports():
         replace_function_body(source, edit.model_copy(update={"after": "    return value\n\ndef extra():\n    pass\n"}))
     with pytest.raises(RepoForgeError, match="whole-line"):
         replace_function_body(source, edit.model_copy(update={"before": "value\n"}))
+
+
+@pytest.mark.parametrize("kwargs", ["", "        **attrs,\n"])
+def test_reference_constructor_flag_requires_exact_scope(tmp_path, kwargs):
+    source = (
+        "class Other:\n    def __init__(self):\n        self.value = 0\n\n"
+        "class Parameter:\n    def __init__(\n        self,\n        value=1,\n"
+        f"{kwargs}    ):\n        self.value = value\n"
+    )
+    path = tmp_path / "module.py"
+    path.write_text(source, encoding="utf-8")
+    edit = ReferenceEdit(
+        path="module.py", function="Parameter.__init__", keyword_only_flag="hidden",
+        before="        self.value = value\n",
+        after="        self.value = value\n        self.hidden = hidden\n",
+    )
+    scope = {(edit.path, edit.function)}
+    with pytest.raises(RepoForgeError, match="approved constructor scope"):
+        apply_reference(tmp_path, [edit], scope, authorized_flag_scopes={
+            "module.py::Other.__init__ accepts keyword-only hidden: bool = False.",
+        })
+    assert path.read_text(encoding="utf-8") == source
+    patch = apply_reference(tmp_path, [edit], scope, authorized_flag_scopes={
+        "module.py::Parameter.__init__ accepts keyword-only hidden: bool = False.",
+    })
+    assert "+        hidden: bool = False," in patch
+    assert path.read_text(encoding="utf-8").startswith(source.split("class Parameter:")[0])
 
 
 def test_independent_patch_rejects_extras_and_hash_mismatch():

@@ -1,0 +1,134 @@
+{
+  "task_title": "Reject existing paths with an opt-in Path check",
+  "problem_statement": "Reject existing paths with an opt-in Path check.",
+  "functional_requirements": [
+    {
+      "req_id": "REQ-001",
+      "title": "Reject existing paths with an opt-in Path check",
+      "description": "Path must_not_exist=False preserves the existing default. When enabled, reject existing files, directories, and symlinks, including dangling symlinks.",
+      "source_kind": "human_approved_decision",
+      "human_decision_ids": [
+        "HD-001"
+      ],
+      "source_evidence_ids": [
+        "EV-14"
+      ]
+    },
+    {
+      "req_id": "REQ-002",
+      "title": "Reject existing paths with an opt-in Path check",
+      "description": "Accept missing paths under the existing applicable checks. Reject conflicting exists=True configuration and clearly report errors that prevent reliable existence checks.",
+      "source_kind": "human_approved_decision",
+      "human_decision_ids": [
+        "HD-002"
+      ],
+      "source_evidence_ids": [
+        "EV-14"
+      ]
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "ac_id": "AC-001",
+      "requirement_ids": [
+        "REQ-001"
+      ],
+      "criterion": "Path must_not_exist=False preserves the existing default. When enabled, reject existing files, directories, and symlinks, including dangling symlinks.",
+      "verification_type": "unit_test",
+      "observable_outcome": "Path must_not_exist=False preserves the existing default. When enabled, reject existing files, directories, and symlinks, including dangling symlinks.",
+      "evidence_ids": [
+        "EV-14"
+      ]
+    },
+    {
+      "ac_id": "AC-002",
+      "requirement_ids": [
+        "REQ-002"
+      ],
+      "criterion": "Accept missing paths under the existing applicable checks. Reject conflicting exists=True configuration and clearly report errors that prevent reliable existence checks.",
+      "verification_type": "unit_test",
+      "observable_outcome": "Accept missing paths under the existing applicable checks. Reject conflicting exists=True configuration and clearly report errors that prevent reliable existence checks.",
+      "evidence_ids": [
+        "EV-14"
+      ]
+    }
+  ],
+  "relevant_files_and_symbols": [
+    {
+      "file_path": "src/click/types.py",
+      "symbol_name": "Path.__init__",
+      "line_start": 1107,
+      "line_end": 1134,
+      "role": "Indexed baseline implementation surface with repository context",
+      "evidence_id": "EV-14"
+    },
+    {
+      "file_path": "src/click/types.py",
+      "symbol_name": "Path.convert",
+      "line_start": 1161,
+      "line_end": 1233,
+      "role": "Indexed baseline implementation surface with repository context",
+      "evidence_id": "EV-3"
+    }
+  ],
+  "test_scenarios": [
+    {
+      "scenario_id": "TS-001",
+      "title": "Reject existing paths with an opt-in Path check",
+      "requirement_ids": [
+        "REQ-001"
+      ],
+      "acceptance_criterion_ids": [
+        "AC-001"
+      ],
+      "scenario_kind": "feature",
+      "setup_summary": "Exercise the public Click interface in a fresh invocation or context.",
+      "expected_behavior": "Path must_not_exist=False preserves the existing default. When enabled, reject existing files, directories, and symlinks, including dangling symlinks."
+    },
+    {
+      "scenario_id": "TS-002",
+      "title": "Reject existing paths with an opt-in Path check",
+      "requirement_ids": [
+        "REQ-002"
+      ],
+      "acceptance_criterion_ids": [
+        "AC-002"
+      ],
+      "scenario_kind": "compatibility",
+      "setup_summary": "Exercise the public Click interface in a fresh invocation or context.",
+      "expected_behavior": "Accept missing paths under the existing applicable checks. Reject conflicting exists=True configuration and clearly report errors that prevent reliable existence checks."
+    }
+  ],
+  "non_goals": [
+    "Changes outside the approved benchmark scope."
+  ],
+  "approved_constraint_bindings": [
+    {
+      "constraint_id": "CONS-001",
+      "category": "scope_guard",
+      "statement": "Keep changes scoped to the approved commands and parameters. Preserve dependencies, existing tests, and the pinned original repository. The Path check performs no filesystem writes and provides no race-free overwrite prevention.",
+      "clause_ids": [
+        "CL-CLICK-1428-003"
+      ],
+      "verification_method": "static_check"
+    }
+  ],
+  "constraint_verification_plans": [
+    {
+      "plan_id": "CVP-001",
+      "constraint_ids": [
+        "CONS-001"
+      ],
+      "clause_ids": [
+        "CL-CLICK-1428-003"
+      ],
+      "verification_method": "static_check",
+      "inspection_target": "Reference diff and original tracked-file hashes.",
+      "pass_condition": "Keep changes scoped to the approved commands and parameters. Preserve dependencies, existing tests, and the pinned original repository. The Path check performs no filesystem writes and provides no race-free overwrite prevention."
+    }
+  ],
+  "evidence_ids_used": [
+    "EV-14",
+    "EV-3"
+  ]
+}

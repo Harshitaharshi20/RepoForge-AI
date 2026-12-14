@@ -1,0 +1,23 @@
+{
+  "authored_by": "Codex offline authored fixture",
+  "files": [
+    {
+      "path": "tests/test_repoforge_3788.py",
+      "source": "import inspect\n\nimport click\nfrom click.shell_completion import CompletionItem\nfrom click.testing import CliRunner\n\n\ndef argument(hidden):\n    assert \"hidden\" in inspect.signature(click.Argument).parameters\n    def complete(ctx, param, incomplete):\n        return [CompletionItem(\"hidden_value\")]\n    return click.Argument([\"secret\"], hidden=hidden, required=True, help=\"Sensitive input\",\n                          shell_complete=complete)\n\n\ndef command(param, cls=click.Command):\n    return cls(\"run\", params=[param], callback=lambda secret: click.echo(secret))\n\n\ndef test_generated_help():\n    runner = CliRunner()\n    hidden = runner.invoke(command(argument(True)), [\"--help\"])\n    visible = runner.invoke(command(argument(False)), [\"--help\"])\n    assert hidden.exit_code == visible.exit_code == 0\n    assert \"SECRET\" not in hidden.output and \"Sensitive input\" not in hidden.output\n    assert \"SECRET\" in visible.output.splitlines()[0]\n    assert \"Sensitive input\" in visible.output\n\n\ndef test_custom_usage():\n    class CustomCommand(click.Command):\n        def format_usage(self, ctx, formatter):\n            formatter.write_usage(ctx.command_path, \"CUSTOM SECRET\")\n    result = CliRunner().invoke(command(argument(True), CustomCommand), [\"--help\"])\n    assert result.exit_code == 0\n    assert \"Usage: run CUSTOM SECRET\" in result.output\n\n\ndef test_parsing_diagnostics_and_metadata():\n    param = argument(True)\n    cmd = command(param)\n    ctx = click.Context(cmd)\n    runner = CliRunner()\n    good = runner.invoke(cmd, [\"content\"])\n    missing = runner.invoke(cmd)\n    assert good.exit_code == 0 and good.output == \"content\\n\"\n    assert missing.exit_code != 0 and \"Missing argument 'SECRET'\" in missing.output\n    assert cmd.to_info_dict(ctx)[\"params\"][0] == argument(False).to_info_dict()\n    assert [item.value for item in param.shell_complete(ctx, \"hid\")] == [\"hidden_value\"]\n\n\ndef test_default_argument_help():\n    cmd = command(click.Argument([\"secret\"], help=\"Sensitive input\"))\n    help_text = cmd.get_help(click.Context(cmd, info_name=\"run\"))\n    assert \"SECRET\" in help_text and \"Sensitive input\" in help_text\n",
+      "scenarios_by_test": {
+        "test_generated_help": [
+          "TS-001"
+        ],
+        "test_custom_usage": [
+          "TS-001"
+        ],
+        "test_default_argument_help": [
+          "TS-001"
+        ],
+        "test_parsing_diagnostics_and_metadata": [
+          "TS-002"
+        ]
+      }
+    }
+  ]
+}

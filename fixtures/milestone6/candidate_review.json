@@ -1,0 +1,64 @@
+{
+  "baseline_head_sha": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "tracked_file_count": 179,
+  "deferred_issue": 2771,
+  "replaced_by": 2992,
+  "candidates": [
+    {
+      "issue_number": 2683,
+      "candidate_id": "cand-pallets-click-2683",
+      "preserved_snapshot": "artifacts/demand_search_open/github_snapshot.json",
+      "snapshot_fingerprint": "464ad4b12521b7a8f42267f7790f665a5fac9b6b515b1b05d871ef4859732c53",
+      "issue_url": "https://github.com/pallets/click/issues/2683",
+      "historical_disposition": "eligible",
+      "historical_novelty": "novel",
+      "historical_feasibility": "feasible",
+      "baseline_novelty_review": "Full help and epilog reach the existing formatter without expanding the command name. Existing version interpolation is separate.",
+      "approved_contract_feasibility_review": "Two formatter methods can replace one exact token. The approved contract leaves optional version substitution and short help outside the change.",
+      "batch_disposition": "proceed_with_project_owner_approved_contract",
+      "contract_sha256": "14c9fef002e5dac4fa15579bd3ceb3d7c331d5b50fd3a55343c0c08015e01de3"
+    },
+    {
+      "issue_number": 1428,
+      "candidate_id": "cand-pallets-click-1428",
+      "preserved_snapshot": "artifacts/demand_search_open/github_snapshot.json",
+      "snapshot_fingerprint": "464ad4b12521b7a8f42267f7790f665a5fac9b6b515b1b05d871ef4859732c53",
+      "issue_url": "https://github.com/pallets/click/issues/1428",
+      "historical_disposition": "review_required",
+      "historical_novelty": "partially_implemented",
+      "historical_feasibility": "conditional",
+      "baseline_novelty_review": "Path already checks existence when required. Default exists=False allows missing paths without requiring absence.",
+      "approved_contract_feasibility_review": "The approved additive constructor flag resolves the API choice. Checking the original entry can reject symlinks before resolution. Windows without symlink privilege needs a simulated link-entry test.",
+      "batch_disposition": "proceed_with_project_owner_approved_contract",
+      "contract_sha256": "c268187662c5cf6d680ac13367554946aa295e1d536a6c2a265af7a958c67ed5"
+    },
+    {
+      "issue_number": 3788,
+      "candidate_id": "cand-pallets-click-3788",
+      "preserved_snapshot": "artifacts/demand/github_snapshot.json",
+      "snapshot_fingerprint": "4117b39e1c77d85bf5ec2a115a2361475009c1a69679454657b5d2768de93705",
+      "issue_url": "https://github.com/pallets/click/issues/3788",
+      "historical_disposition": "review_required",
+      "historical_novelty": "partially_implemented",
+      "historical_feasibility": "conditional",
+      "baseline_novelty_review": "Option supports hidden, while Argument generates a usage piece and appears in the positional help section.",
+      "approved_contract_feasibility_review": "The approved choice is an Argument constructor flag. The formatter and usage method can hide the presentation while parser and completion code remain in place.",
+      "batch_disposition": "proceed_with_project_owner_approved_contract",
+      "contract_sha256": "80ccfff64017540321836a1c7ae44f54c8bf287f28a7ea32a0231da7c461bafa"
+    },
+    {
+      "issue_number": 2992,
+      "candidate_id": "cand-pallets-click-2992",
+      "preserved_snapshot": "artifacts/demand_search_open/github_snapshot.json",
+      "snapshot_fingerprint": "464ad4b12521b7a8f42267f7790f665a5fac9b6b515b1b05d871ef4859732c53",
+      "issue_url": "https://github.com/pallets/click/issues/2992",
+      "historical_disposition": "review_required",
+      "historical_novelty": "novel",
+      "historical_feasibility": "conditional",
+      "baseline_novelty_review": "Command.to_info_dict omits usage, and Group.to_info_dict already uses child contexts. The request specifies the exact get_usage() output.",
+      "approved_contract_feasibility_review": "One dictionary field satisfies the request, but upstream tests assert exact dictionary equality. Runtime verification must retain the regression gate.",
+      "batch_disposition": "proceed_with_project_owner_approved_contract",
+      "contract_sha256": "74c1bec6cc775778c4a4e6453dff556479a8ecc170fbe56726c0e5fe894a89ef"
+    }
+  ]
+}

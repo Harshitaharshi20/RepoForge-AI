@@ -1,0 +1,66 @@
+{
+  "schema_version": "1.2.0",
+  "candidate_id": "cand-pallets-click-2992",
+  "baseline_head_sha": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "specification_revision": "1",
+  "decisions": [
+    {
+      "decision_id": "HD-001",
+      "clause_id": "CL-CLICK-2992-001",
+      "statement": "Add a usage field to command and group information dictionaries using get_usage(ctx), preserving the Usage: prefix for root and nested contexts.",
+      "decision_category": "behavioral",
+      "authorized_scope": [
+        "Add a usage field to command and group information dictionaries using get_usage(ctx), preserving the Usage: prefix for root and nested contexts."
+      ],
+      "behavioral_dimensions": [
+        "observable_behavior"
+      ],
+      "required_verification_method": "unit_test",
+      "specification_revision": "1",
+      "applies_to_requirement_ids": [],
+      "applies_to_question_ids": [],
+      "applies_to_assumption_topics": [],
+      "rationale": "Benchmark decisions for preserved Click issue #2992.",
+      "approved_by": "RepoForge AI project owner, explicit Milestone 6 approval"
+    },
+    {
+      "decision_id": "HD-002",
+      "clause_id": "CL-CLICK-2992-002",
+      "statement": "Honor custom usage formatting hooks and preserve existing dictionary keys and values.",
+      "decision_category": "behavioral",
+      "authorized_scope": [
+        "Honor custom usage formatting hooks and preserve existing dictionary keys and values."
+      ],
+      "behavioral_dimensions": [
+        "observable_behavior"
+      ],
+      "required_verification_method": "unit_test",
+      "specification_revision": "1",
+      "applies_to_requirement_ids": [],
+      "applies_to_question_ids": [],
+      "applies_to_assumption_topics": [],
+      "rationale": "Benchmark decisions for preserved Click issue #2992.",
+      "approved_by": "RepoForge AI project owner, explicit Milestone 6 approval"
+    },
+    {
+      "decision_id": "HD-003",
+      "clause_id": "CL-CLICK-2992-003",
+      "statement": "Keep changes scoped to the approved commands and parameters. Preserve dependencies, existing tests, and the pinned original repository.",
+      "decision_category": "scope_guard",
+      "authorized_scope": [
+        "Keep changes scoped to the approved commands and parameters. Preserve dependencies, existing tests, and the pinned original repository."
+      ],
+      "behavioral_dimensions": [
+        "scope"
+      ],
+      "required_verification_method": "static_check",
+      "specification_revision": "1",
+      "applies_to_requirement_ids": [],
+      "applies_to_question_ids": [],
+      "applies_to_assumption_topics": [],
+      "rationale": "Benchmark decisions for preserved Click issue #2992.",
+      "approved_by": "RepoForge AI project owner, explicit Milestone 6 approval"
+    }
+  ],
+  "decision_set_fingerprint": "f4c729124873d87b04ac7959e7135d1358a5a8afac9a8f374d869111ca79648a"
+}

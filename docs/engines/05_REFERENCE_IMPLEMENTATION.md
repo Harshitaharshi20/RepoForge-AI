@@ -8,6 +8,8 @@ Produce a clean, minimal reference implementation patch for each generated codin
 
 For Click #3022, Codex authored the reference from the approved specification and baseline source after having authored the independent tests in a previous milestone. The evidence records shared authorship and uses disposable tracked-file copies for reviewed local execution.
 
+Offline edits can target class-qualified methods such as `Command.format_help_text`. A constructor can receive one keyword-only `bool = False` parameter when an exact permission appears in the verified contract's `authorized_scope`. The permission syntax is `relative/module.py::Class.__init__ accepts keyword-only flag: bool = False.` The AST comparison still checks every pre-existing parameter, the rest of the declaration, surrounding code, and imports. The scope check also requires the qualified constructor to appear in the approved specification. Mutations use the existing reference scope without constructor signature permissions.
+
 ## 3. Inputs
 - `TaskSpecification` from Engine 04
 - Clean pinned baseline commit (`cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`)

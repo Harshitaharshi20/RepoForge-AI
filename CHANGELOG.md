@@ -4,6 +4,11 @@ All notable changes to RepoForge AI are documented in this file.
 
 ## [Unreleased]
 
+### Hackathon MVP Milestone 6
+
+- Added class-qualified reference edits and contract-scoped keyword-only constructor flags.
+- Approved offline benchmark specifications for Click #2683, #1428, #3788, and #2992 using the preserved snapshots and existing generation gate.
+
 ### Hackathon MVP Milestone 5
 
 - Added deterministic Harbor single-step export for runtime-verified Python tasks.

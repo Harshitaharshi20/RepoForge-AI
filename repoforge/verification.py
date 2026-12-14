@@ -139,6 +139,7 @@ def verify_task(
         if ref.file_path in indexed_sources and ref.symbol_name
         and not roots.intersection(safe_relative_path(ref.file_path).parents)
     }
+    authorized_flag_scopes = {entry for clause in clauses for entry in clause.authorized_scope}
     report_path = validate_single_output_path(
         output / "verification.json", kind="json", repo_root=repo, workspace_root=workspace_root
     )
@@ -156,7 +157,7 @@ def verify_task(
     authored_data = authored_reference.read_bytes()
     authored = ReferenceInput.model_validate_json(authored_data)
     with workspace() as checkout:
-        reference_patch = apply_reference(checkout, authored.edits, scope)
+        reference_patch = apply_reference(checkout, authored.edits, scope, authorized_flag_scopes=authorized_flag_scopes)
     reference_sha = sha256(reference_patch.encode()).hexdigest()
     plan_data = plan_path.read_bytes()
     plan = VerificationPlan.model_validate_json(plan_data)
@@ -190,8 +191,10 @@ def verify_task(
 
     def run(label, *, reference=False, feature=False, mutation=None):
         with workspace(additions if feature else None) as checkout:
-            if reference and sha256(apply_reference(checkout, authored.edits, scope).encode()).hexdigest() != reference_sha:
-                raise RepoForgeError("Reapplied reference does not match the exported patch.")
+            if reference:
+                patch = apply_reference(checkout, authored.edits, scope, authorized_flag_scopes=authorized_flag_scopes)
+                if sha256(patch.encode()).hexdigest() != reference_sha:
+                    raise RepoForgeError("Reapplied reference does not match the exported patch.")
             if mutation is not None:
                 patch = apply_reference(checkout, [mutation.edit], reference_scope)
                 atomic_write_text(destination / f"{label}.patch", patch)

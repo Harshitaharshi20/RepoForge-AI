@@ -1,0 +1,18 @@
+{
+  "authored_by": "Codex offline authored fixture",
+  "files": [
+    {
+      "path": "tests/test_repoforge_2992.py",
+      "source": "import click\n\n\ndef test_root_and_nested_usage():\n    @click.group(help=\"Root help\")\n    def cli():\n        pass\n\n    @cli.group()\n    def admin():\n        pass\n\n    @admin.command()\n    @click.argument(\"value\")\n    def show(value):\n        pass\n\n    ctx = click.Context(cli, info_name=\"renamed\")\n    info = ctx.to_info_dict()[\"command\"]\n    assert \"usage\" in info\n    assert info[\"usage\"] == cli.get_usage(ctx)\n    group = info[\"commands\"][\"admin\"]\n    assert group[\"usage\"].startswith(\"Usage: renamed admin \")\n    assert group[\"commands\"][\"show\"][\"usage\"].startswith(\"Usage: renamed admin show \")\n    assert info[\"help\"] == \"Root help\" and info[\"name\"] == \"cli\"\n    assert group[\"commands\"][\"show\"][\"params\"][0][\"name\"] == \"value\"\n\n\ndef test_custom_usage():\n    class CustomCommand(click.Command):\n        def format_usage(self, ctx, formatter):\n            formatter.write_usage(ctx.command_path, \"CUSTOM\")\n    cmd = CustomCommand(\"show\", epilog=\"Keep this\")\n    ctx = click.Context(cmd, info_name=\"display\")\n    info = cmd.to_info_dict(ctx)\n    assert info.get(\"usage\") == \"Usage: display CUSTOM\"\n    assert info[\"epilog\"] == \"Keep this\"\n",
+      "scenarios_by_test": {
+        "test_root_and_nested_usage": [
+          "TS-001",
+          "TS-002"
+        ],
+        "test_custom_usage": [
+          "TS-002"
+        ]
+      }
+    }
+  ]
+}

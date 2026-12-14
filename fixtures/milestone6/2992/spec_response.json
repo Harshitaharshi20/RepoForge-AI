@@ -1,0 +1,125 @@
+{
+  "task_title": "Include rendered usage in command information",
+  "problem_statement": "Include rendered usage in command information.",
+  "functional_requirements": [
+    {
+      "req_id": "REQ-001",
+      "title": "Include rendered usage in command information",
+      "description": "Add a usage field to command and group information dictionaries using get_usage(ctx), preserving the Usage: prefix for root and nested contexts.",
+      "source_kind": "human_approved_decision",
+      "human_decision_ids": [
+        "HD-001"
+      ],
+      "source_evidence_ids": [
+        "EV-3"
+      ]
+    },
+    {
+      "req_id": "REQ-002",
+      "title": "Include rendered usage in command information",
+      "description": "Honor custom usage formatting hooks and preserve existing dictionary keys and values.",
+      "source_kind": "human_approved_decision",
+      "human_decision_ids": [
+        "HD-002"
+      ],
+      "source_evidence_ids": [
+        "EV-3"
+      ]
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "ac_id": "AC-001",
+      "requirement_ids": [
+        "REQ-001"
+      ],
+      "criterion": "Add a usage field to command and group information dictionaries using get_usage(ctx), preserving the Usage: prefix for root and nested contexts.",
+      "verification_type": "unit_test",
+      "observable_outcome": "Add a usage field to command and group information dictionaries using get_usage(ctx), preserving the Usage: prefix for root and nested contexts.",
+      "evidence_ids": [
+        "EV-3"
+      ]
+    },
+    {
+      "ac_id": "AC-002",
+      "requirement_ids": [
+        "REQ-002"
+      ],
+      "criterion": "Honor custom usage formatting hooks and preserve existing dictionary keys and values.",
+      "verification_type": "unit_test",
+      "observable_outcome": "Honor custom usage formatting hooks and preserve existing dictionary keys and values.",
+      "evidence_ids": [
+        "EV-3"
+      ]
+    }
+  ],
+  "relevant_files_and_symbols": [
+    {
+      "file_path": "src/click/core.py",
+      "symbol_name": "Command.to_info_dict",
+      "line_start": 1065,
+      "line_end": 1104,
+      "role": "Baseline implementation surface",
+      "evidence_id": "EV-3"
+    }
+  ],
+  "test_scenarios": [
+    {
+      "scenario_id": "TS-001",
+      "title": "Include rendered usage in command information",
+      "requirement_ids": [
+        "REQ-001"
+      ],
+      "acceptance_criterion_ids": [
+        "AC-001"
+      ],
+      "scenario_kind": "feature",
+      "setup_summary": "Exercise the public Click interface in a fresh invocation or context.",
+      "expected_behavior": "Add a usage field to command and group information dictionaries using get_usage(ctx), preserving the Usage: prefix for root and nested contexts."
+    },
+    {
+      "scenario_id": "TS-002",
+      "title": "Include rendered usage in command information",
+      "requirement_ids": [
+        "REQ-002"
+      ],
+      "acceptance_criterion_ids": [
+        "AC-002"
+      ],
+      "scenario_kind": "compatibility",
+      "setup_summary": "Exercise the public Click interface in a fresh invocation or context.",
+      "expected_behavior": "Honor custom usage formatting hooks and preserve existing dictionary keys and values."
+    }
+  ],
+  "non_goals": [
+    "Changes outside the approved benchmark scope."
+  ],
+  "approved_constraint_bindings": [
+    {
+      "constraint_id": "CONS-001",
+      "category": "scope_guard",
+      "statement": "Keep changes scoped to the approved commands and parameters. Preserve dependencies, existing tests, and the pinned original repository.",
+      "clause_ids": [
+        "CL-CLICK-2992-003"
+      ],
+      "verification_method": "static_check"
+    }
+  ],
+  "constraint_verification_plans": [
+    {
+      "plan_id": "CVP-001",
+      "constraint_ids": [
+        "CONS-001"
+      ],
+      "clause_ids": [
+        "CL-CLICK-2992-003"
+      ],
+      "verification_method": "static_check",
+      "inspection_target": "Reference diff and original tracked-file hashes.",
+      "pass_condition": "Keep changes scoped to the approved commands and parameters. Preserve dependencies, existing tests, and the pinned original repository."
+    }
+  ],
+  "evidence_ids_used": [
+    "EV-3"
+  ]
+}

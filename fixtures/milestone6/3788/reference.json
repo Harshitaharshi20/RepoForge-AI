@@ -1,0 +1,26 @@
+{
+  "authored_by": "Codex",
+  "method": "offline_authored_replacement",
+  "independent_agent_separation": false,
+  "edits": [
+    {
+      "path": "src/click/core.py",
+      "function": "Argument.__init__",
+      "before": "        super().__init__(param_decls, required=required, help=help, **attrs)\n",
+      "after": "        self.hidden = hidden\n        super().__init__(param_decls, required=required, help=help, **attrs)\n",
+      "keyword_only_flag": "hidden"
+    },
+    {
+      "path": "src/click/core.py",
+      "function": "Argument.get_usage_pieces",
+      "before": "        return [self.make_metavar(ctx)]\n",
+      "after": "        if self.hidden:\n            return []\n        return [self.make_metavar(ctx)]\n"
+    },
+    {
+      "path": "src/click/core.py",
+      "function": "Command.format_arguments",
+      "before": "        args = [param for param in self.get_params(ctx) if isinstance(param, Argument)]\n",
+      "after": "        args = [\n            param for param in self.get_params(ctx)\n            if isinstance(param, Argument) and not param.hidden\n        ]\n"
+    }
+  ]
+}

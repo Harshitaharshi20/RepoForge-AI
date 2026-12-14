@@ -1,0 +1,142 @@
+{
+  "task_title": "Hide positional arguments from generated help",
+  "problem_statement": "Hide positional arguments from generated help.",
+  "functional_requirements": [
+    {
+      "req_id": "REQ-001",
+      "title": "Hide positional arguments from generated help",
+      "description": "Argument hidden=False preserves default help. When enabled, omit the argument help row and generated usage metavar while preserving explicit custom usage.",
+      "source_kind": "human_approved_decision",
+      "human_decision_ids": [
+        "HD-001"
+      ],
+      "source_evidence_ids": [
+        "EV-2"
+      ]
+    },
+    {
+      "req_id": "REQ-002",
+      "title": "Hide positional arguments from generated help",
+      "description": "Preserve parsing and required validation, callback values, error diagnostics, shell completion, and introspection for hidden arguments.",
+      "source_kind": "human_approved_decision",
+      "human_decision_ids": [
+        "HD-002"
+      ],
+      "source_evidence_ids": [
+        "EV-2"
+      ]
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "ac_id": "AC-001",
+      "requirement_ids": [
+        "REQ-001"
+      ],
+      "criterion": "Argument hidden=False preserves default help. When enabled, omit the argument help row and generated usage metavar while preserving explicit custom usage.",
+      "verification_type": "unit_test",
+      "observable_outcome": "Argument hidden=False preserves default help. When enabled, omit the argument help row and generated usage metavar while preserving explicit custom usage.",
+      "evidence_ids": [
+        "EV-2"
+      ]
+    },
+    {
+      "ac_id": "AC-002",
+      "requirement_ids": [
+        "REQ-002"
+      ],
+      "criterion": "Preserve parsing and required validation, callback values, error diagnostics, shell completion, and introspection for hidden arguments.",
+      "verification_type": "unit_test",
+      "observable_outcome": "Preserve parsing and required validation, callback values, error diagnostics, shell completion, and introspection for hidden arguments.",
+      "evidence_ids": [
+        "EV-2"
+      ]
+    }
+  ],
+  "relevant_files_and_symbols": [
+    {
+      "file_path": "src/click/core.py",
+      "symbol_name": "Argument.__init__",
+      "line_start": 3698,
+      "line_end": 3748,
+      "role": "Baseline implementation surface",
+      "evidence_id": "EV-2"
+    },
+    {
+      "file_path": "src/click/core.py",
+      "symbol_name": "Argument.get_usage_pieces",
+      "line_start": 2876,
+      "line_end": 2936,
+      "role": "Baseline implementation surface",
+      "evidence_id": "EV-1"
+    },
+    {
+      "file_path": "src/click/core.py",
+      "symbol_name": "Command.format_arguments",
+      "line_start": 2876,
+      "line_end": 2936,
+      "role": "Baseline implementation surface",
+      "evidence_id": "EV-1"
+    }
+  ],
+  "test_scenarios": [
+    {
+      "scenario_id": "TS-001",
+      "title": "Hide positional arguments from generated help",
+      "requirement_ids": [
+        "REQ-001"
+      ],
+      "acceptance_criterion_ids": [
+        "AC-001"
+      ],
+      "scenario_kind": "feature",
+      "setup_summary": "Exercise the public Click interface in a fresh invocation or context.",
+      "expected_behavior": "Argument hidden=False preserves default help. When enabled, omit the argument help row and generated usage metavar while preserving explicit custom usage."
+    },
+    {
+      "scenario_id": "TS-002",
+      "title": "Hide positional arguments from generated help",
+      "requirement_ids": [
+        "REQ-002"
+      ],
+      "acceptance_criterion_ids": [
+        "AC-002"
+      ],
+      "scenario_kind": "compatibility",
+      "setup_summary": "Exercise the public Click interface in a fresh invocation or context.",
+      "expected_behavior": "Preserve parsing and required validation, callback values, error diagnostics, shell completion, and introspection for hidden arguments."
+    }
+  ],
+  "non_goals": [
+    "Changes outside the approved benchmark scope."
+  ],
+  "approved_constraint_bindings": [
+    {
+      "constraint_id": "CONS-001",
+      "category": "scope_guard",
+      "statement": "Keep changes scoped to the approved commands and parameters. Preserve dependencies, existing tests, and the pinned original repository.",
+      "clause_ids": [
+        "CL-CLICK-3788-003"
+      ],
+      "verification_method": "static_check"
+    }
+  ],
+  "constraint_verification_plans": [
+    {
+      "plan_id": "CVP-001",
+      "constraint_ids": [
+        "CONS-001"
+      ],
+      "clause_ids": [
+        "CL-CLICK-3788-003"
+      ],
+      "verification_method": "static_check",
+      "inspection_target": "Reference diff and original tracked-file hashes.",
+      "pass_condition": "Keep changes scoped to the approved commands and parameters. Preserve dependencies, existing tests, and the pinned original repository."
+    }
+  ],
+  "evidence_ids_used": [
+    "EV-1",
+    "EV-2"
+  ]
+}

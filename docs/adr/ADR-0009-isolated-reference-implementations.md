@@ -12,6 +12,8 @@ Execute all mutating reference implementations (`Engine 05`) and verification ru
 - **Creating temporary branches inside `target/click` and checking out back to baseline** *(Newly evaluated alternative)*: Rejected because any interrupted run or untracked artifact would pollute `target/click` and violate strict read-only target guarantees.
 
 ## Consequences
+
+- The local offline implementation uses disposable copies of pinned tracked files. Class-qualified method edits and explicitly authorized keyword-only constructor flags use the same scope checks as the reference patch exporter. See [Engine 05](../engines/05_REFERENCE_IMPLEMENTATION.md).
 - `target/click` remains clean and untouched across the entire pipeline.
 - Isolated Docker execution maps directly into Engine 09 Harbor packaging.
 

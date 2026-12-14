@@ -1,12 +1,14 @@
 # RepoForge AI — Project Status
 
-**Checkpoint**: Hackathon MVP Milestone 5, built on `0b30500`
+**Checkpoint**: `22381aa` (+ Milestone 6 Phase A completion updates awaiting review)
 **Target Repository**: `https://github.com/pallets/click` (`target/click`, Click `8.5.1`)  
 **Pinned Baseline Commit**: `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`
 
 ---
 
 ## 1. Milestone Status Summary
+
+Milestone 6 Phase A recovered interrupted workspace progress (`artifacts/milestone6/recovered_v2/`): Click `#2683`, `#1428`, and `#3788` joined `#3022` with passing offline specifications, independent tests, NOP, Oracle, full `2,356`-case Click regression suites, constraint reviews, killed mutations, and exported Harbor packages (`4` passing tasks). Click `#2992` passed NOP, Oracle, and mutation checks (`runtime_verified: false`), but fails the non-regression gate (`4` existing `tests/test_info_dict.py` exact-dict equality failures) because its approved contract requires unconditionally adding `"usage"` to `Command.to_info_dict`; `#2679` (with opt-in formatting scope preserving `to_info_dict()`) is recommended as the replacement. Direct Docker verification remains `DIRECT_DOCKER_VERIFIED` for `#3022` and `BLOCKED` on the host Docker Desktop Linux Engine pipe (`dockerDesktopLinuxEngine` not running) for `#2683`, `#1428`, and `#3788`. Click `#2771` remains deferred.
 
 | Milestone | Status | Notes |
 | --- | --- | --- |
@@ -20,8 +22,8 @@
 | Engine 04: AI Task Specification Generator, Contract Hardening & Validation-Guided Repair (`1.2.0`, `artifacts/tasks/`) | `IMPLEMENTED`, `VERIFIED` offline (`93 passed, 2 skipped`) | `repoforge.generate` (`coverage.py`, `validator.py`, `repair.py`, `generate` & `repair` CLI): preserved `a6279a2e65d2` (`1.0.0`), `2a5f21541310` (`1.1.0`), rejected `82aa1a63f95d` (`1.1.0`), and live `6f5003194b94` (`gemini-3.5-flash-lite`, `STOP`, `4348/8192` tokens, `review_required`); Phase 4.4.6 fixed `static_check`-for-`cli_test` substitution & unapproved internal-location/indirect-caller `DD-*` approval claims, implemented offline `repair` workflow, and prepared Click `#3022` repair request (`72c1ccde926b`, zero live API calls in Phase 4.4.6) |
 | Click #3022 specification | `APPROVED_FOR_TEST_GENERATION` | Revision `64d3883e26d4` passed the existing validator and gate using a Codex-authored offline response. All 11 clauses have planned verification coverage. |
 | Engines 06–07: Baseline workspace and independent tests | `IMPLEMENTED`, `VERIFIED` for the local baseline run | 11 pytest functions, 71 cases. The clean copy produced 36 expected assertion failures and 35 passes. Workspace copy and cleanup verified with target integrity checks. |
-| Engines 05 and 08: Offline reference and runtime verification | `IMPLEMENTED` | Click #3022 reference, NOP, Oracle, matched regressions, CVP-001, and task-specific mutations. See `docs/VALIDATION.md`. |
-| Engine 09: Harbor packaging | `DIRECT_DOCKER_VERIFIED` for Click #3022 | The deterministic package passed direct Docker NOP and Oracle. Harbor 0.28.0 runtime verification remains blocked because the Docker Desktop kernel does not advertise `CONFIG_NFT_FIB_INET`. |
+| Engines 05 and 08: Offline reference and runtime verification | `IMPLEMENTED`, `VERIFIED` (`4/5` passing; `#2992` `REGRESSION_CONFLICT`) | Click `#3022`, `#2683` (`6efd2a02fe0c`), `#1428` (`3b59494ba4ff`), and `#3788` (`6ead3e219535`) passed NOP, Oracle, full `2356 passed` Click regression, constraints, integrity, and killed mutations; `#2992` (`911995e6ffa0`) preserved as failing `4` `tests/test_info_dict.py` exact-equality checks |
+| Engine 09: Harbor packaging | `PACKAGED` (`#3022`, `#2683`, `#1428`, `#3788`); `DIRECT_DOCKER_VERIFIED` (`#3022` only) | Deterministic Harbor bundles exported for `#3022` (`2fcb6a2c...`), `#2683` (`76ef0924...`), `#1428` (`eaed0690...`), and `#3788` (`3bb1b6c8...`); `#2683`/`#1428`/`#3788` direct Docker blocked while Docker Desktop daemon (`dockerDesktopLinuxEngine`) is stopped |
 
 Milestones 2 and 3 verification with Python 3.13.1 and pytest 9.2.0 produced **10 focused passes** and **104 full-suite passes, 1 skipped**. The existing Windows OS symlink test skipped because the process lacked symlink creation privileges.
 
