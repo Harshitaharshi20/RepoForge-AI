@@ -15,7 +15,16 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from repoforge.assess.provenance import load_and_verify_repo_index
 from repoforge.generate.models import PackageCompletionMarker
-from repoforge.generate.providers import AIProvider, GenerationRequest
+from repoforge.generate.prompt_builder import _strip_schema_titles
+from repoforge.generate.providers import (
+    DEFAULT_MAX_OUTPUT_BYTES,
+    DEFAULT_MAX_OUTPUT_TOKENS,
+    DEFAULT_MAX_REQUEST_BYTES,
+    DEFAULT_MAX_RETRIES,
+    DEFAULT_TIMEOUT_SECONDS,
+    AIProvider,
+    GenerationRequest,
+)
 from repoforge.generate.repair import load_and_verify_source_package
 from repoforge.intel.errors import RepoForgeError
 from repoforge.intel.git_inspector import capture_git_snapshot, enforce_clean_baseline
@@ -163,6 +172,11 @@ def _run_baseline(checkout, source_roots, paths, timeout, *, pytest_args=()):
 def generate_tests(
     *, repo: Path, repo_index_path: Path, package: Path, provider: AIProvider,
     output: Path, workspace_root: Path, baseline_timeout: float | None = None,
+    timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+    max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
+    max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES,
+    max_request_bytes: int = DEFAULT_MAX_REQUEST_BYTES,
+    max_retries: int = DEFAULT_MAX_RETRIES,
 ) -> dict:
     """Publish a patch and provenance manifest after validating a disposable copy."""
     metadata, spec, validation, _, _ = load_and_verify_source_package(
@@ -202,17 +216,36 @@ def generate_tests(
     fixture_files = [item.model_dump() for item in index.tests if item.category == "conftest"]
     spec_digest = sha256((package / "task_spec.json").read_bytes()).hexdigest()
     index_digest = sha256(repo_index_path.read_bytes()).hexdigest()
+    compact_spec = spec.model_dump(
+        mode="json",
+        exclude={"evidence_references"},
+    )
+    suite_schema = _strip_schema_titles(AuthoredTestSuite.model_json_schema())
     response = provider.generate(GenerationRequest(
         provider_id=provider.provider_id, model_id=provider.model_id,
         prompt_version="independent-pytest-v1",
         context_fingerprint=sha256(f"{spec_digest}:{index_digest}".encode()).hexdigest(),
-        system_prompt="Generate independent pytest additions from the approved behavior and test conventions.",
+        system_prompt=(
+            "Generate independent pytest additions from the approved behavior and test conventions.\n"
+            "STRICT RULES:\n"
+            "1. Create NEW pytest file path(s) strictly under test_roots; do NOT modify existing files.\n"
+            "2. Cover EVERY scenario_id in test_scenarios whose verification_method is 'cli_test' or 'unit_test'.\n"
+            "3. Map every exact pytest test_<name> function in 'source' to its covered scenario IDs in 'scenarios_by_test'.\n"
+            "4. Derive assertions solely from the approved contract, requirements, acceptance criteria, and public signatures.\n"
+            "5. Return ONLY valid JSON matching output_schema (AuthoredTestSuite: authored_by, files[{path, source, scenarios_by_test}])."
+        ),
         user_prompt=json.dumps({
-            "specification": spec.model_dump(mode="json"),
+            "specification": compact_spec,
             "test_roots": sorted(map(str, test_roots)),
             "fixtures": fixture_files,
-        }),
-        response_schema=AuthoredTestSuite.model_json_schema(),
+            "output_schema": suite_schema,
+        }, ensure_ascii=False, separators=(",", ":")),
+        response_schema=suite_schema,
+        timeout_seconds=timeout_seconds,
+        max_output_tokens=max_output_tokens,
+        max_output_bytes=max_output_bytes,
+        max_request_bytes=max_request_bytes,
+        max_retries=max_retries,
     ))
     suite = AuthoredTestSuite.model_validate(response.parsed_payload)
     inventory = _bind_inventory(suite, spec)
@@ -238,6 +271,11 @@ def generate_tests(
         "mode": response.mode_label,
         "authored_by": suite.authored_by,
         "response_sha256": response.response_fingerprint,
+        "token_usage": dict(response.token_usage),
+        "finish_reason": response.finish_reason,
+        "response_incomplete": response.response_incomplete,
+        "attempts": response.attempts,
+        "latency_ms": response.latency_ms,
         "test_patch_sha256": sha256(patch.encode("utf-8")).hexdigest(),
         "test_function_count": sum(len(file["tests"]) for file in inventory.values()),
         "test_files": inventory,

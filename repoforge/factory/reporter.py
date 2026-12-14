@@ -156,6 +156,35 @@ def build_factory_reports(
             f"| #{task.issue_number} | `{task.candidate_id}` | `{task.state}` | `{task.approval_status}` | "
             f"`{task.generation_id or '—'}` | {tests_str} | `{rt}` | `{sha_short}` |"
         )
+    ai_stage_rows: list[str] = []
+    for task in state.tasks:
+        for stage_key in (
+            "specification_generation",
+            "independent_test_generation",
+            "reference_generation",
+        ):
+            st = task.stages.get(stage_key)
+            if st is None or not st.metrics:
+                continue
+            usage = st.metrics.get("token_usage") or {}
+            total_tok = usage.get("totalTokenCount", "—")
+            ai_stage_rows.append(
+                f"| #{task.issue_number} | `{stage_key}` | `{st.metrics.get('provider_id') or '—'}` | "
+                f"`{st.metrics.get('model_id') or '—'}` | `{st.metrics.get('mode_label') or '—'}` | "
+                f"`{st.metrics.get('finish_reason') or '—'}` | {total_tok} | "
+                f"`{(st.metrics.get('response_fingerprint') or '—')[:12]}` |"
+            )
+    if ai_stage_rows:
+        lines.extend(
+            [
+                "",
+                "## AI Stage Provenance & Token Usage",
+                "",
+                "| Issue | Stage | Provider | Model | Mode | Finish Reason | Total Tokens | Response SHA-256 |",
+                "| ---: | --- | --- | --- | --- | --- | ---: | --- |",
+                *ai_stage_rows,
+            ]
+        )
     if state.remaining_blockers:
         lines.extend(["", "## Remaining Blockers", ""])
         for item in state.remaining_blockers:

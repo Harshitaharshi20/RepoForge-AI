@@ -109,6 +109,8 @@ class FactoryConfig(BaseModel):
     include_review_required: bool = False
     design_decisions_by_issue: dict[int, Path] = Field(default_factory=dict)
     default_design_decisions_path: Path | None = None
+    verification_plans_by_issue: dict[int, Path] = Field(default_factory=dict)
+    default_verification_plan_path: Path | None = None
     fixtures_dir: Path | None = None
     replay_root: Path | None = None
     requirements_path: Path | None = None
@@ -153,6 +155,63 @@ def _safe_rel(path: Path, workspace_root: Path) -> str:
         return path.resolve().relative_to(workspace_root.resolve()).as_posix()
     except ValueError:
         return path.as_posix()
+
+
+def _read_optional_json_dict(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        return {}
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+        return loaded if isinstance(loaded, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _spec_stage_metrics(spec_dir: Path, *, disposition: str, generation_id: str | None) -> dict[str, Any]:
+    meta = _read_optional_json_dict(spec_dir / "generation_metadata.json")
+    exec_meta = meta.get("execution_metadata") if isinstance(meta.get("execution_metadata"), dict) else {}
+    return {
+        "generation_id": generation_id,
+        "disposition": disposition,
+        "provider_id": meta.get("provider_id"),
+        "model_id": meta.get("model_id"),
+        "mode_label": exec_meta.get("mode_label"),
+        "response_fingerprint": meta.get("recorded_response_fingerprint"),
+        "token_usage": exec_meta.get("token_usage", {}),
+        "finish_reason": exec_meta.get("finish_reason"),
+        "attempts": exec_meta.get("attempts"),
+        "latency_ms": exec_meta.get("latency_ms"),
+    }
+
+
+def _test_stage_metrics(manifest: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        "test_function_count": int(manifest.get("test_function_count", 0)),
+        "provider_id": manifest.get("provider"),
+        "model_id": manifest.get("model"),
+        "mode_label": manifest.get("mode"),
+        "response_fingerprint": manifest.get("response_sha256"),
+        "test_patch_sha256": manifest.get("test_patch_sha256"),
+        "token_usage": manifest.get("token_usage") or {},
+        "finish_reason": manifest.get("finish_reason"),
+        "attempts": manifest.get("attempts"),
+        "latency_ms": manifest.get("latency_ms"),
+    }
+
+
+def _reference_stage_metrics(ref_dir: Path, *, ref_patch_sha: str) -> dict[str, Any]:
+    meta = _read_optional_json_dict(ref_dir / "reference_metadata.json")
+    return {
+        "reference_patch_sha256": ref_patch_sha,
+        "provider_id": meta.get("provider_id"),
+        "model_id": meta.get("model_id"),
+        "mode_label": meta.get("mode_label"),
+        "response_fingerprint": meta.get("response_fingerprint"),
+        "token_usage": meta.get("token_usage", {}),
+        "finish_reason": meta.get("finish_reason"),
+        "attempts": meta.get("attempts"),
+        "latency_ms": meta.get("latency_ms"),
+    }
 
 
 def _fresh_subdir(parent: Path, base_name: str, is_reusable) -> Path:
@@ -253,6 +312,9 @@ def run_factory(
     if config.default_design_decisions_path is not None:
         protected_inputs.append(config.default_design_decisions_path)
     protected_inputs.extend(config.design_decisions_by_issue.values())
+    if config.default_verification_plan_path is not None:
+        protected_inputs.append(config.default_verification_plan_path)
+    protected_inputs.extend(config.verification_plans_by_issue.values())
 
     state_file = output_dir / "factory_state.json"
 
@@ -806,6 +868,11 @@ def run_factory(
         task.generation_disposition = spec_obj.generation_status
         task.specification_dir = _safe_rel(spec_dir_resolved, ws_root)
 
+        spec_metrics = _spec_stage_metrics(
+            spec_dir_resolved,
+            disposition=spec_obj.generation_status,
+            generation_id=spec_obj.generation_id,
+        )
         if spec_obj.generation_status == "review_required":
             task.state = "awaiting_approval"
             task.approval_status = "review_required"
@@ -817,6 +884,7 @@ def run_factory(
                 status="awaiting_approval",
                 detail=msg,
                 artifact_paths=[task.specification_dir],
+                metrics=spec_metrics,
             )
             persist_checkpoint()
             continue
@@ -830,6 +898,7 @@ def run_factory(
                 status="failed",
                 detail=f"Specification gate returned '{spec_obj.generation_status}'.",
                 artifact_paths=[task.specification_dir],
+                metrics=spec_metrics,
             )
             persist_checkpoint()
             continue
@@ -839,6 +908,7 @@ def run_factory(
             status="passed",
             detail=f"Specification {spec_obj.generation_id} approved_for_test_generation.",
             artifact_paths=[task.specification_dir],
+            metrics=spec_metrics,
         )
 
         if config.pause_for_approval:
@@ -861,7 +931,7 @@ def run_factory(
             try:
                 test_provider = build_stage_provider(
                     provider_id=config.provider_id,
-                    model_id=f"{config.model_id}-test",
+                    model_id=config.model_id if config.execution_mode == "live" else f"{config.model_id}-test",
                     execution_mode=config.execution_mode,
                     allow_live=config.allow_live,
                     fixture_response_path=fixture_bundle.tests_response_path if fixture_bundle else None,
@@ -881,6 +951,11 @@ def run_factory(
                         output=test_dir_resolved,
                         workspace_root=ws_root,
                         baseline_timeout=config.verify_timeout,
+                        timeout_seconds=config.timeout_seconds,
+                        max_output_tokens=config.max_output_tokens,
+                        max_output_bytes=config.max_output_bytes,
+                        max_request_bytes=config.max_request_bytes,
+                        max_retries=config.max_retries,
                     )
                 else:
                     tm = json.loads((test_dir_resolved / "test_manifest.json").read_text(encoding="utf-8"))
@@ -891,7 +966,7 @@ def run_factory(
                     status="passed",
                     detail=f"Generated {task.test_function_count} independent pytest functions.",
                     artifact_paths=[task.test_bundle_dir],
-                    metrics={"test_function_count": task.test_function_count},
+                    metrics=_test_stage_metrics(tm),
                 )
             except RepoForgeError as exc:
                 task.state = "failed"
@@ -911,32 +986,23 @@ def run_factory(
                 status="passed",
                 detail=f"Reused verified compatible test bundle ({task.test_function_count} functions).",
                 artifact_paths=[task.test_bundle_dir],
+                metrics=_test_stage_metrics(tm),
             )
 
         # Stage 7: Reference Generation & Plan Binding
-        plan_path = fixture_bundle.verification_plan_path if fixture_bundle else None
-        if plan_path is None or not plan_path.is_file():
-            task.state = "blocked"
-            msg = f"Issue #{task.issue_number}: missing reviewed verification_plan.json."
-            if msg not in task.blockers:
-                task.blockers.append(msg)
-            task.stages["reference_generation"] = StageResult(
-                stage_name="reference_generation",
-                status="blocked",
-                detail=msg,
-            )
-            persist_checkpoint()
-            continue
-
         try:
             existing_ref = (ws_root / task.reference_path) if (resumed and task.reference_path) else None
             if existing_ref is not None and existing_ref.is_file():
                 ref_written_path = existing_ref
-                ref_patch_sha = hashlib.sha256(ref_written_path.read_bytes()).hexdigest()
+                ref_meta_existing = _read_optional_json_dict(ref_written_path.with_name("reference_metadata.json"))
+                ref_patch_sha = str(
+                    ref_meta_existing.get("reference_patch_sha256")
+                    or hashlib.sha256(ref_written_path.read_bytes()).hexdigest()
+                )
             else:
                 ref_provider = build_stage_provider(
                     provider_id=config.provider_id,
-                    model_id=f"{config.model_id}-reference",
+                    model_id=config.model_id if config.execution_mode == "live" else f"{config.model_id}-reference",
                     execution_mode=config.execution_mode,
                     allow_live=config.allow_live,
                     fixture_response_path=fixture_bundle.reference_response_path if fixture_bundle else None,
@@ -962,14 +1028,47 @@ def run_factory(
                     timeout_seconds=config.timeout_seconds,
                     max_output_tokens=config.max_output_tokens,
                     max_output_bytes=config.max_output_bytes,
+                    max_request_bytes=config.max_request_bytes,
+                    max_retries=config.max_retries,
                 )
             task.reference_path = _safe_rel(ref_written_path, ws_root)
+            ref_metrics = _reference_stage_metrics(ref_written_path.parent, ref_patch_sha=ref_patch_sha)
+
+            plan_path = (
+                config.verification_plans_by_issue.get(task.issue_number)
+                or config.default_verification_plan_path
+                or (fixture_bundle.verification_plan_path if fixture_bundle else None)
+            )
+            if plan_path is None or not plan_path.is_file():
+                task.state = "awaiting_approval"
+                task.approval_status = "awaiting_verification_plan"
+                msg = (
+                    f"Issue #{task.issue_number}: generated scoped reference "
+                    f"(patch_sha={ref_patch_sha[:12]}); awaiting human-reviewed verification_plan.json."
+                )
+                if msg not in task.blockers:
+                    task.blockers.append(msg)
+                task.stages["reference_generation"] = StageResult(
+                    stage_name="reference_generation",
+                    status="awaiting_approval",
+                    detail=msg,
+                    artifact_paths=[task.reference_path],
+                    metrics=ref_metrics,
+                )
+                persist_checkpoint()
+                continue
+
+            plan_path = plan_path.resolve()
+            if plan_path not in protected_inputs:
+                protected_inputs.append(plan_path)
+            task.blockers = [b for b in task.blockers if "verification_plan.json" not in b]
             task.verification_plan_path = _safe_rel(plan_path, ws_root)
             task.stages["reference_generation"] = StageResult(
                 stage_name="reference_generation",
                 status="passed",
                 detail=f"Scoped reference applied cleanly (patch_sha={ref_patch_sha[:12]}).",
                 artifact_paths=[task.reference_path, task.verification_plan_path],
+                metrics=ref_metrics,
             )
         except RepoForgeError as exc:
             task.state = "failed"

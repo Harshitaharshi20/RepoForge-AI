@@ -1600,6 +1600,20 @@ def repair_command(
     type=str,
     help="Per-issue human contract mapping in ISSUE=PATH form.",
 )
+@click.option(
+    "--verification-plan",
+    "default_verification_plan_path",
+    default=None,
+    type=click.Path(path_type=Path),
+    help="Default human-reviewed verification_plan.json for reference verification.",
+)
+@click.option(
+    "--issue-verification-plan",
+    "issue_verification_plans",
+    multiple=True,
+    type=str,
+    help="Per-issue human verification plan mapping in ISSUE=PATH form.",
+)
 @click.option("--fixtures-dir", default=None, type=click.Path(path_type=Path))
 @click.option("--replay-root", default=None, type=click.Path(path_type=Path))
 @click.option("--requirements", "requirements_path", default=None, type=click.Path(path_type=Path))
@@ -1633,6 +1647,8 @@ def factory_command(
     include_review_required: bool,
     default_design_decisions_path: Path | None,
     issue_contracts: tuple[str, ...],
+    default_verification_plan_path: Path | None,
+    issue_verification_plans: tuple[str, ...],
     fixtures_dir: Path | None,
     replay_root: Path | None,
     requirements_path: Path | None,
@@ -1657,6 +1673,13 @@ def factory_command(
                 raise RepoForgeError(f"Invalid --issue-contract '{item}': expected ISSUE=PATH.")
             raw_issue, raw_path = item.split("=", 1)
             contracts_by_issue[int(raw_issue.strip())] = Path(raw_path.strip())
+
+        plans_by_issue: dict[int, Path] = {}
+        for item in issue_verification_plans:
+            if "=" not in item:
+                raise RepoForgeError(f"Invalid --issue-verification-plan '{item}': expected ISSUE=PATH.")
+            raw_issue, raw_path = item.split("=", 1)
+            plans_by_issue[int(raw_issue.strip())] = Path(raw_path.strip())
 
         norm_provider = provider_id.lower()
         resolved_mode = (
@@ -1683,6 +1706,8 @@ def factory_command(
             include_review_required=include_review_required,
             default_design_decisions_path=default_design_decisions_path,
             design_decisions_by_issue=contracts_by_issue,
+            default_verification_plan_path=default_verification_plan_path,
+            verification_plans_by_issue=plans_by_issue,
             fixtures_dir=fixtures_dir,
             replay_root=replay_root,
             requirements_path=requirements_path,

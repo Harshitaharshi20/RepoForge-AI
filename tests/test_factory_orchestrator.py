@@ -621,3 +621,119 @@ def test_factory_cli_command_rejects_live_without_allow_and_runs_offline(
     ok_summary = json.loads((env["ws"] / "artifacts" / "cli_offline_ok" / "factory_summary.json").read_text(encoding="utf-8"))
     assert ok_summary["state_counts"]["packaged"] == 1
     assert ok_summary["integrity_verified"] is True
+
+
+def test_factory_live_gemini_transport_and_verification_plan_checkpoint(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    from repoforge.factory.providers import _extract_targeted_source_excerpts
+    from repoforge.generate.providers import GeminiHTTPProvider
+
+    # Targeted AST extractor locates deep class/method definitions past 16KB prefix cutoff
+    deep_file = tmp_path / "deep_mod.py"
+    padding = "\n".join(f"CONST_{i} = {i}" for i in range(1600))
+    deep_src = padding + "\n\nclass Option:\n    def __init__(self, show_range: bool = True):\n        self.show_range = show_range\n"
+    deep_file.write_text(deep_src, encoding="utf-8")
+    excerpt = _extract_targeted_source_excerpts(deep_file, target_symbols=["Option.__init__"])
+    assert "def __init__(self, show_range" in excerpt
+
+    env = _setup_factory_synth_workspace(tmp_path)
+    out = env["ws"] / "artifacts" / "factory_live_sim"
+    spec_text = (env["fix_101"] / "spec_response.json").read_text(encoding="utf-8")
+    tests_text = (env["fix_101"] / "tests.json").read_text(encoding="utf-8")
+    ref_text = (env["fix_101"] / "reference.json").read_text(encoding="utf-8")
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-fake-gemini-key-123456")
+    recorded_calls: list[dict[str, Any]] = []
+
+    def _fake_transport(
+        _self: GeminiHTTPProvider,
+        url: str,
+        headers: dict[str, str],
+        body: bytes,
+        timeout: float,
+        max_bytes: int,
+    ) -> tuple[int, bytes]:
+        assert url.endswith("/models/gemini-2.5-flash:generateContent")
+        assert headers["x-goog-api-key"] == "test-fake-gemini-key-123456"
+        payload = json.loads(body.decode("utf-8"))
+        sys_txt = payload["system_instruction"]["parts"][0]["text"]
+        user_txt = payload["contents"][0]["parts"][0]["text"]
+        recorded_calls.append(
+            {
+                "url": url,
+                "maxOutputTokens": payload["generationConfig"]["maxOutputTokens"],
+                "sys_txt": sys_txt,
+                "user_txt": user_txt,
+            }
+        )
+        if "RepoForge Task Specification Generator" in sys_txt:
+            raw_json, tok = spec_text, (400, 120, 520)
+        elif "Generate independent pytest additions" in sys_txt:
+            assert '"evidence_references"' not in user_txt
+            assert "AuthoredTestSuite" in sys_txt
+            raw_json, tok = tests_text, (220, 90, 310)
+        else:
+            assert "ReferenceInput" in sys_txt
+            raw_json, tok = ref_text, (260, 110, 370)
+        envelope = {
+            "candidates": [
+                {
+                    "finishReason": "STOP",
+                    "content": {"parts": [{"text": raw_json}]},
+                }
+            ],
+            "usageMetadata": {
+                "promptTokenCount": tok[0],
+                "candidatesTokenCount": tok[1],
+                "totalTokenCount": tok[2],
+            },
+        }
+        return 200, json.dumps(envelope).encode("utf-8")
+
+    monkeypatch.setattr(GeminiHTTPProvider, "_default_transport", _fake_transport)
+
+    # First pass without verification_plan.json stops cleanly after AI Stage 7 reference generation
+    cfg1 = FactoryConfig(
+        repo_path=env["repo"],
+        expected_head=env["head"],
+        issue_numbers=[101],
+        provider_id="gemini",
+        model_id="gemini-2.5-flash",
+        execution_mode="live",
+        allow_live=True,
+        output_dir=out,
+        snapshot_paths=[env["snap_path"]],
+        include_review_required=True,
+        design_decisions_by_issue={101: env["contract_101"]},
+        max_output_tokens=8192,
+    )
+    res1 = run_factory(cfg1, workspace_root=env["ws"])
+    assert len(recorded_calls) == 3
+    assert all(c["maxOutputTokens"] == 8192 for c in recorded_calls)
+    t1 = res1.state.tasks[0]
+    assert t1.state == "awaiting_approval"
+    assert t1.approval_status == "awaiting_verification_plan"
+    assert t1.reference_path is not None
+    assert t1.stages["specification_generation"].metrics["token_usage"]["totalTokenCount"] == 520
+    assert t1.stages["independent_test_generation"].metrics["token_usage"]["totalTokenCount"] == 310
+    assert t1.stages["reference_generation"].metrics["token_usage"]["totalTokenCount"] == 370
+
+    # Resume once human-reviewed verification_plan.json is supplied (zero additional AI calls)
+    cfg2 = cfg1.model_copy(
+        update={
+            "resume": True,
+            "verification_plans_by_issue": {101: env["fix_101"] / "verification_plan.json"},
+        }
+    )
+    res2 = run_factory(cfg2, workspace_root=env["ws"])
+    assert len(recorded_calls) == 3
+    t2 = res2.state.tasks[0]
+    assert t2.state == "packaged"
+    assert t2.blockers == []
+    assert t2.stages["reference_generation"].metrics["token_usage"]["totalTokenCount"] == 370
+    assert res2.state.integrity_verified is True
+    report_md = (out / "factory_report.md").read_text(encoding="utf-8")
+    assert "AI Stage Provenance & Token Usage" in report_md
+    assert "gemini-2.5-flash" in report_md
+    assert "test-fake-gemini-key-123456" not in json.dumps(res2.run_report.model_dump(mode="json"))

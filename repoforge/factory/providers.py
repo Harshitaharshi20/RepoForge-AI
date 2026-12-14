@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import os
@@ -18,9 +19,12 @@ from repoforge.factory.models import ExecutionMode
 from repoforge.factory.models import ProviderReadinessReport
 from repoforge.generate.errors import ProviderError
 from repoforge.generate.models import TaskSpecification
+from repoforge.generate.prompt_builder import _strip_schema_titles
 from repoforge.generate.providers import AIProvider
 from repoforge.generate.providers import DEFAULT_MAX_OUTPUT_BYTES
 from repoforge.generate.providers import DEFAULT_MAX_OUTPUT_TOKENS
+from repoforge.generate.providers import DEFAULT_MAX_REQUEST_BYTES
+from repoforge.generate.providers import DEFAULT_MAX_RETRIES
 from repoforge.generate.providers import DEFAULT_TIMEOUT_SECONDS
 from repoforge.generate.providers import GeminiHTTPProvider
 from repoforge.generate.providers import GenerationRequest
@@ -202,6 +206,80 @@ def build_stage_provider(
     )
 
 
+def _extract_targeted_source_excerpts(
+    src_file: Path,
+    *,
+    target_symbols: Sequence[str],
+    max_chars: int = 16_000,
+) -> str:
+    """Return AST-guided contiguous line excerpts around target symbols (or bounded prefix)."""
+    raw = src_file.read_text(encoding="utf-8", errors="replace")
+    if len(raw) <= max_chars or src_file.suffix != ".py" or not target_symbols:
+        return raw[:max_chars]
+    try:
+        tree = ast.parse(raw)
+    except SyntaxError:
+        return raw[:max_chars]
+
+    lines = raw.splitlines()
+    wanted = {sym.strip() for sym in target_symbols if sym.strip()}
+    ranges: list[tuple[int, int]] = [(1, min(len(lines), 35))]
+
+    def _add_node(node: ast.AST) -> None:
+        s = getattr(node, "lineno", None)
+        e = getattr(node, "end_lineno", None)
+        if isinstance(s, int) and isinstance(e, int):
+            ranges.append((max(1, s - 2), min(len(lines), e)))
+
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef):
+            matched_class = node.name in wanted
+            matched_methods = [
+                child
+                for child in node.body
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and (
+                    f"{node.name}.{child.name}" in wanted
+                    or child.name in wanted
+                    or (matched_class and child.name in {"__init__", "__call__"})
+                )
+            ]
+            if matched_class and not matched_methods:
+                _add_node(node)
+            elif matched_class or matched_methods:
+                cls_end = getattr(node.body[0], "lineno", node.lineno) if node.body else node.lineno
+                ranges.append((node.lineno, min(len(lines), cls_end + 1)))
+                for m in matched_methods:
+                    _add_node(m)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in wanted:
+            _add_node(node)
+
+    if len(ranges) == 1:
+        return raw[:max_chars]
+
+    merged: list[tuple[int, int]] = []
+    for start, end in sorted(ranges):
+        if merged and start <= merged[-1][1] + 2:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+
+    chunks: list[str] = []
+    total = 0
+    for start, end in merged:
+        block_lines = "\n".join(lines[start - 1 : end])
+        header = f"# [lines {start}-{end}]\n"
+        piece = header + block_lines + "\n"
+        if total + len(piece) > max_chars:
+            remaining = max_chars - total
+            if remaining > len(header) + 40:
+                chunks.append(piece[:remaining])
+            break
+        chunks.append(piece)
+        total += len(piece)
+    return "\n".join(chunks) if chunks else raw[:max_chars]
+
+
 def generate_scoped_reference_input(
     *,
     repo_root: Path,
@@ -217,6 +295,8 @@ def generate_scoped_reference_input(
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
     max_output_tokens: int = DEFAULT_MAX_OUTPUT_TOKENS,
     max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES,
+    max_request_bytes: int = DEFAULT_MAX_REQUEST_BYTES,
+    max_retries: int = DEFAULT_MAX_RETRIES,
 ) -> tuple[ReferenceInput, Path, str]:
     """Generate/validate a scoped ReferenceInput via AIProvider and verify patch application cleanly."""
     enforce_clean_baseline(baseline, specification.baseline_head_sha)
@@ -235,11 +315,17 @@ def generate_scoped_reference_input(
         for entry in clause.authorized_scope
     }
     target_excerpts: dict[str, str] = {}
-    for file_path in sorted({path for path, _ in allowed_scope}):
+    symbols_by_file: dict[str, list[str]] = {}
+    for file_path, sym_name in sorted(allowed_scope):
+        symbols_by_file.setdefault(file_path, []).append(sym_name)
+    for file_path in sorted(symbols_by_file):
         rel = safe_relative_path(file_path)
         src_file = repo_root.joinpath(*rel.parts)
         if src_file.is_file():
-            target_excerpts[file_path] = src_file.read_text(encoding="utf-8", errors="replace")[:20_000]
+            target_excerpts[file_path] = _extract_targeted_source_excerpts(
+                src_file,
+                target_symbols=symbols_by_file[file_path],
+            )
 
     context_digest = hashlib.sha256(
         json.dumps(
@@ -253,6 +339,7 @@ def generate_scoped_reference_input(
         ).encode("utf-8")
     ).hexdigest()
 
+    ref_schema = _strip_schema_titles(ReferenceInput.model_json_schema())
     response = provider.generate(
         GenerationRequest(
             provider_id=provider.provider_id,
@@ -260,8 +347,13 @@ def generate_scoped_reference_input(
             prompt_version="reference-author-v1",
             context_fingerprint=context_digest,
             system_prompt=(
-                "Generate minimal whole-line replacement edits matching ReferenceInput JSON schema. "
-                "Modify only symbols inside approved_scope and respect authorized constructor flag scopes."
+                "Generate minimal whole-line replacement edits matching output_schema (ReferenceInput).\n"
+                "STRICT RULES:\n"
+                "1. Set method='offline_authored_replacement', authored_by, and independent_agent_separation=true.\n"
+                "2. Each edit in edits must set path, function (symbol inside approved_scope), before (exact contiguous whole lines in target file, without '# [lines ...]' headers), and after.\n"
+                "3. Modify ONLY symbols inside approved_scope and respect authorized constructor flag scopes from approved_contract_clauses.\n"
+                "4. Preserve unrelated callers, signatures, defaults, and existing behavior.\n"
+                "5. Return ONLY valid JSON matching output_schema ({authored_by, method, independent_agent_separation, edits:[{path, function, before, after, keyword_only_flag, keyword_only_flag_default}]})."
             ),
             user_prompt=json.dumps(
                 {
@@ -273,12 +365,17 @@ def generate_scoped_reference_input(
                     ],
                     "approved_scope": sorted(f"{p}::{s}" for p, s in allowed_scope),
                     "target_files": target_excerpts,
-                }
+                    "output_schema": ref_schema,
+                },
+                ensure_ascii=False,
+                separators=(",", ":"),
             ),
-            response_schema=ReferenceInput.model_json_schema(),
+            response_schema=ref_schema,
             timeout_seconds=timeout_seconds,
             max_output_tokens=max_output_tokens,
             max_output_bytes=max_output_bytes,
+            max_request_bytes=max_request_bytes,
+            max_retries=max_retries,
         )
     )
     try:
@@ -302,13 +399,32 @@ def generate_scoped_reference_input(
         )
     ref_sha = hashlib.sha256(patch.encode("utf-8")).hexdigest()
 
-    resolved_out = validate_output_path_set(
-        [OutputDestinationSpec(path=out_path, kind="json", label="reference.json")],
+    ref_meta_out = out_path.with_name("reference_metadata.json")
+    resolved_out, resolved_meta_out = validate_output_path_set(
+        [
+            OutputDestinationSpec(path=out_path, kind="json", label="reference.json"),
+            OutputDestinationSpec(path=ref_meta_out, kind="json", label="reference_metadata.json"),
+        ],
         repo_root=repo_root,
         workspace_root=workspace_root,
         allow_custom_output_dir=allow_custom_output_dir,
         protected_input_paths=list(protected_input_paths),
-    )[0]
+    )
     resolved_out.parent.mkdir(parents=True, exist_ok=True)
     atomic_write_text(resolved_out, authored.model_dump_json(indent=2) + "\n")
+    ref_metadata = {
+        "provider_id": response.provider_id,
+        "model_id": response.model_id,
+        "mode_label": response.mode_label,
+        "prompt_version": "reference-author-v1",
+        "context_fingerprint": context_digest,
+        "response_fingerprint": response.response_fingerprint,
+        "reference_patch_sha256": ref_sha,
+        "token_usage": dict(response.token_usage),
+        "finish_reason": response.finish_reason,
+        "response_incomplete": response.response_incomplete,
+        "attempts": response.attempts,
+        "latency_ms": response.latency_ms,
+    }
+    atomic_write_text(resolved_meta_out, json.dumps(ref_metadata, indent=2, sort_keys=True) + "\n")
     return authored, resolved_out, ref_sha
