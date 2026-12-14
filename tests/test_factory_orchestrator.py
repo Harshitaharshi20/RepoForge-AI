@@ -737,3 +737,118 @@ def test_factory_live_gemini_transport_and_verification_plan_checkpoint(
     assert "AI Stage Provenance & Token Usage" in report_md
     assert "gemini-2.5-flash" in report_md
     assert "test-fake-gemini-key-123456" not in json.dumps(res2.run_report.model_dump(mode="json"))
+
+
+def test_factory_resume_with_verified_repaired_spec_and_rejects_unverified_override(tmp_path: Path):
+    import shutil
+    from repoforge.generate.engine import generate_task_specification
+    from repoforge.generate.providers import MockProvider
+    from repoforge.generate.reporter import validate_task_package_paths, write_task_package_staged
+
+    env = _setup_factory_synth_workspace(tmp_path)
+    out = env["ws"] / "artifacts" / "factory_repair_resume"
+
+    # First run stalls cleanly at Stage 5 review_required because draft adds an unrequested assumption
+    spec_bad = json.loads((env["fix_101"] / "spec_response.json").read_text(encoding="utf-8"))
+    spec_bad["explicit_assumptions"] = [
+        {
+            "assumption_id": "ASM-001",
+            "statement": "Assume trailing punctuation can remain unformatted.",
+            "impact_if_wrong": "Formatted greeting output may differ from expectation.",
+            "requires_human_confirmation": True,
+        }
+    ]
+    bad_spec_path = env["ws"] / "fixtures" / "101_bad" / "spec_response.json"
+    bad_spec_path.parent.mkdir(parents=True, exist_ok=True)
+    bad_spec_path.write_text(json.dumps(spec_bad, indent=2), encoding="utf-8")
+    shutil.copy2(env["contract_101"], bad_spec_path.parent / "contract.json")
+
+    cfg1 = FactoryConfig(
+        repo_path=env["repo"],
+        expected_head=env["head"],
+        issue_numbers=[101],
+        provider_id="mock",
+        model_id="mock-factory-v1",
+        execution_mode="offline_fixture",
+        output_dir=out,
+        snapshot_paths=[env["snap_path"]],
+        include_review_required=True,
+        fixtures_dir=env["ws"] / "fixtures" / "never_here",
+        design_decisions_by_issue={101: bad_spec_path.parent / "contract.json"},
+    )
+    # Build review_required spec directory directly via spec engine using bad draft, supply it to pause cleanly
+    res_init = run_factory(cfg1.model_copy(update={"fixtures_dir": env["fix_dir"]}), workspace_root=env["ws"])
+    # Create standalone review_required package & approved repaired package cleanly
+    gen_bad = generate_task_specification(
+        env["repo"],
+        expected_head=env["head"],
+        candidate_id="cand-acme-greeter-101",
+        provider=MockProvider(raw_response=bad_spec_path.read_text(encoding="utf-8"), model_id="mock-v1"),
+        repo_index_path=out / "intel" / "repo_index.json",
+        snapshot_paths=[env["snap_path"]],
+        eligible_path=out / "assessment" / "eligible_candidates.json",
+        novelty_path=out / "assessment" / "novelty_assessments.json",
+        feasibility_path=out / "assessment" / "feasibility_assessments.json",
+        impact_path=out / "assessment" / "impact_analysis.json",
+        review_required_path=out / "assessment" / "review_required.json",
+        include_review_required=True,
+        human_decisions_path=env["contract_101"],
+    )
+    bad_pkg_dir = out / "specifications" / "task-acme-greeter-101" / f"revbad-{gen_bad.task_spec.generation_id}"
+    write_task_package_staged(
+        gen_bad,
+        resolved_files=validate_task_package_paths(
+            bad_pkg_dir,
+            repo_root=env["repo"],
+            workspace_root=env["ws"],
+            allow_custom_output_dir=False,
+            protected_input_paths=[],
+        ),
+    )
+
+    out2 = env["ws"] / "artifacts" / "factory_repair_resume_2"
+    cfg_pause = FactoryConfig(
+        repo_path=env["repo"],
+        expected_head=env["head"],
+        issue_numbers=[101],
+        provider_id="mock",
+        model_id="mock-factory-v1",
+        execution_mode="offline_fixture",
+        output_dir=out2,
+        snapshot_paths=[env["snap_path"]],
+        include_review_required=True,
+        design_decisions_by_issue={101: env["contract_101"]},
+        spec_packages_by_issue={101: bad_pkg_dir},
+    )
+    paused = run_factory(cfg_pause, workspace_root=env["ws"])
+    assert paused.state.tasks[0].state == "awaiting_approval"
+    assert paused.state.tasks[0].approval_status == "review_required"
+
+    # Tampered override package fails Stage 5 cleanly without silently reusing old spec
+    tampered_pkg = out / "specifications" / "task-acme-greeter-101" / "tampered_pkg"
+    shutil.copytree(bad_pkg_dir, tampered_pkg)
+    meta_tamper = json.loads((tampered_pkg / "generation_metadata.json").read_text(encoding="utf-8"))
+    meta_tamper["redacted_raw_response"] = '{"tampered": true}'
+    (tampered_pkg / "generation_metadata.json").write_text(json.dumps(meta_tamper), encoding="utf-8")
+    tamper_res = run_factory(
+        cfg_pause.model_copy(update={"resume": True, "spec_packages_by_issue": {101: tampered_pkg}}),
+        workspace_root=env["ws"],
+    )
+    assert tamper_res.state.tasks[0].state == "failed"
+
+    # Supplying verified approved repaired package on resume + retry_failed completes Stages 6..9 cleanly
+    good_pkg = Path(res_init.ws if hasattr(res_init, "ws") else env["ws"]) / res_init.state.tasks[0].specification_dir
+    resumed = run_factory(
+        cfg_pause.model_copy(
+            update={
+                "resume": True,
+                "retry_failed": True,
+                "fixtures_dir": env["fix_dir"],
+                "spec_packages_by_issue": {101: good_pkg},
+            }
+        ),
+        workspace_root=env["ws"],
+    )
+    assert resumed.state.tasks[0].state == "packaged"
+    assert resumed.state.tasks[0].blockers == []
+    assert bad_pkg_dir.joinpath("COMPLETE.json").is_file()

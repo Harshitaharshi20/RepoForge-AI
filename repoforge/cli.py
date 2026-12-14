@@ -1601,6 +1601,20 @@ def repair_command(
     help="Per-issue human contract mapping in ISSUE=PATH form.",
 )
 @click.option(
+    "--spec-package",
+    "default_spec_package_dir",
+    default=None,
+    type=click.Path(path_type=Path),
+    help="Verified approved specification package directory (e.g. from repair-task) for factory continuation.",
+)
+@click.option(
+    "--issue-spec-package",
+    "issue_spec_packages",
+    multiple=True,
+    type=str,
+    help="Per-issue verified specification package directory in ISSUE=PATH form.",
+)
+@click.option(
     "--verification-plan",
     "default_verification_plan_path",
     default=None,
@@ -1647,6 +1661,8 @@ def factory_command(
     include_review_required: bool,
     default_design_decisions_path: Path | None,
     issue_contracts: tuple[str, ...],
+    default_spec_package_dir: Path | None,
+    issue_spec_packages: tuple[str, ...],
     default_verification_plan_path: Path | None,
     issue_verification_plans: tuple[str, ...],
     fixtures_dir: Path | None,
@@ -1673,6 +1689,13 @@ def factory_command(
                 raise RepoForgeError(f"Invalid --issue-contract '{item}': expected ISSUE=PATH.")
             raw_issue, raw_path = item.split("=", 1)
             contracts_by_issue[int(raw_issue.strip())] = Path(raw_path.strip())
+
+        specs_by_issue: dict[int, Path] = {}
+        for item in issue_spec_packages:
+            if "=" not in item:
+                raise RepoForgeError(f"Invalid --issue-spec-package '{item}': expected ISSUE=PATH.")
+            raw_issue, raw_path = item.split("=", 1)
+            specs_by_issue[int(raw_issue.strip())] = Path(raw_path.strip())
 
         plans_by_issue: dict[int, Path] = {}
         for item in issue_verification_plans:
@@ -1706,6 +1729,8 @@ def factory_command(
             include_review_required=include_review_required,
             default_design_decisions_path=default_design_decisions_path,
             design_decisions_by_issue=contracts_by_issue,
+            default_spec_package_dir=default_spec_package_dir,
+            spec_packages_by_issue=specs_by_issue,
             default_verification_plan_path=default_verification_plan_path,
             verification_plans_by_issue=plans_by_issue,
             fixtures_dir=fixtures_dir,

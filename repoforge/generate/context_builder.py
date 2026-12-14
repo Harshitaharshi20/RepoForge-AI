@@ -790,6 +790,7 @@ def build_generation_context(
     evidence_items: list[ContextEvidenceItem] = []
     used_source_files: list[str] = []
     used_test_files: list[str] = []
+    pending_sources: list[dict[str, Any]] = []
     total_chars = len(raw_issue_title) + len(raw_issue_body)
     ev_counter = 0
 
@@ -798,7 +799,8 @@ def build_generation_context(
         ev_counter += 1
         return f"EV-{ev_counter}"
 
-    def _overlaps_existing(
+    def _overlaps_pool(
+        pool: list[dict[str, Any]] | list[ContextEvidenceItem],
         rel_path: str,
         start: int,
         end: int,
@@ -807,23 +809,118 @@ def build_generation_context(
         core_end: int | None = None,
     ) -> bool:
         new_len = max(1, end - start + 1)
-        for existing in evidence_items:
-            if existing.file_path != rel_path or existing.line_start is None or existing.line_end is None:
+        for existing in pool:
+            ex_path = existing["file_path"] if isinstance(existing, dict) else existing.file_path
+            ex_s = existing["line_start"] if isinstance(existing, dict) else existing.line_start
+            ex_e = existing["line_end"] if isinstance(existing, dict) else existing.line_end
+            if ex_path != rel_path or ex_s is None or ex_e is None:
                 continue
             if (
                 core_start is not None
                 and core_end is not None
-                and core_start >= existing.line_start
-                and core_end <= existing.line_end
+                and core_start >= ex_s
+                and core_end <= ex_e
             ):
                 return True
-            ov_start = max(start, existing.line_start)
-            ov_end = min(end, existing.line_end)
+            ov_start = max(start, ex_s)
+            ov_end = min(end, ex_e)
             if ov_end >= ov_start:
                 ov_len = ov_end - ov_start + 1
-                if ov_len >= 0.70 * new_len or (start >= existing.line_start and end <= existing.line_end):
+                if ov_len >= 0.70 * new_len or (start >= ex_s and end <= ex_e):
                     return True
         return False
+
+    def _commit_prioritized_sources() -> None:
+        nonlocal total_chars, has_critical_omissions
+        effective_budget = int(max_chars * 0.78)
+        kept: list[dict[str, Any]] = []
+        deferred_trunc: list[tuple[int, TruncatedContextItem]] = []
+
+        for is_crit_pass in (True, False):
+            for cand in pending_sources:
+                if cand["is_critical"] != is_crit_pass:
+                    continue
+                rel_path = cand["file_path"]
+                start = cand["line_start"]
+                end = cand["line_end"]
+                excerpt = cand["excerpt"]
+                if _overlaps_pool(
+                    kept,
+                    rel_path,
+                    start,
+                    end,
+                    core_start=cand["core_start"],
+                    core_end=cand["core_end"],
+                ):
+                    continue
+                if rel_path not in used_source_files and len(used_source_files) >= max_source_files:
+                    deferred_trunc.append(
+                        (
+                            cand["seq"],
+                            TruncatedContextItem(
+                                item_type="source_file",
+                                identifier=rel_path,
+                                reason=f"Exceeded file limit ({max_source_files}).",
+                                is_critical=cand["is_critical"],
+                            ),
+                        )
+                    )
+                    if cand["is_critical"]:
+                        has_critical_omissions = True
+                    continue
+                if total_chars + len(excerpt) > effective_budget:
+                    remaining = max(0, effective_budget - total_chars)
+                    if remaining >= 240:
+                        clipped = excerpt[:remaining].rsplit("\n", 1)[0]
+                        if clipped:
+                            if rel_path not in used_source_files:
+                                used_source_files.append(rel_path)
+                            total_chars += len(clipped)
+                            kept.append(
+                                {
+                                    **cand,
+                                    "line_end": start + len(clipped.splitlines()) - 1,
+                                    "excerpt": clipped,
+                                }
+                            )
+                    deferred_trunc.append(
+                        (
+                            cand["seq"],
+                            TruncatedContextItem(
+                                item_type="snippet",
+                                identifier=f"{rel_path}:{start}-{end}",
+                                reason=f"Context character budget reached ({effective_budget}).",
+                                is_critical=cand["is_critical"],
+                            ),
+                        )
+                    )
+                    if cand["is_critical"]:
+                        has_critical_omissions = True
+                    continue
+                if rel_path not in used_source_files:
+                    used_source_files.append(rel_path)
+                total_chars += len(excerpt)
+                kept.append(cand)
+
+        kept.sort(key=lambda item: item["seq"])
+        for item in kept:
+            ex_text = item["excerpt"]
+            evidence_items.append(
+                ContextEvidenceItem(
+                    evidence_id=next_ev_id(),
+                    file_path=item["file_path"],
+                    line_start=item["line_start"],
+                    line_end=item["line_end"],
+                    symbol_name=item["symbol_name"],
+                    excerpt_fingerprint=_excerpt_digest(ex_text),
+                    excerpt=ex_text,
+                    evidence_type=item["evidence_type"],
+                    source_artifact_ref=item["source_ref"],
+                )
+            )
+        deferred_trunc.sort(key=lambda entry: entry[0])
+        for _, item in deferred_trunc:
+            truncated.append(item)
 
     def add_file_excerpt(
         *,
@@ -902,7 +999,29 @@ def build_generation_context(
             if not is_test and not is_critical:
                 end = min(end, start + 45)
 
-        if _overlaps_existing(rel_path, start, end, core_start=line_start, core_end=line_end):
+        if not is_test:
+            # Queue source snippets in canonical Stage 1..5 order for two-phase budget admission
+            if _overlaps_pool(pending_sources, rel_path, start, end, core_start=line_start, core_end=line_end):
+                return True
+            excerpt = _format_numbered_excerpt(lines, start, end)
+            pending_sources.append(
+                {
+                    "seq": len(pending_sources),
+                    "file_path": rel_path,
+                    "line_start": start,
+                    "line_end": end,
+                    "core_start": line_start,
+                    "core_end": line_end,
+                    "symbol_name": symbol_name,
+                    "excerpt": excerpt,
+                    "evidence_type": evidence_type,
+                    "source_ref": source_ref,
+                    "is_critical": is_critical,
+                }
+            )
+            return True
+
+        if _overlaps_pool(evidence_items, rel_path, start, end, core_start=line_start, core_end=line_end):
             return True
 
         effective_budget = max_chars if is_test else int(max_chars * 0.78)
@@ -1019,9 +1138,12 @@ def build_generation_context(
         )
     )
     core_syms = [*anchor_syms, *callee_syms]
-    for sym in core_syms:
+
+    def _emit_core_sym(sym: AstSymbolFact, *, critical_only: bool) -> None:
         is_primary = sym.name.lower() in probe_names or len(anchor_syms) <= 2
         if sym.end_lineno - sym.lineno > 60:
+            if not critical_only:
+                return
             # Focused bounded excerpt around long symbol definitions (e.g. style/echo)
             cap_lines = 95 if is_primary else 45
             add_file_excerpt(
@@ -1034,17 +1156,19 @@ def build_generation_context(
                 is_critical=True,
                 exact_bounds=True,
             )
-        else:
-            add_file_excerpt(
-                rel_path=sym.relative_path,
-                line_start=sym.lineno,
-                line_end=sym.end_lineno,
-                symbol_name=sym.qualname,
-                evidence_type="source_symbol_match",
-                source_ref="repo_index.json+ast",
-                is_critical=is_primary,
-                pad_lines=(excerpt_padding_lines if sym in anchor_syms else DEFAULT_HELPER_PADDING_LINES),
-            )
+            return
+        if is_primary != critical_only:
+            return
+        add_file_excerpt(
+            rel_path=sym.relative_path,
+            line_start=sym.lineno,
+            line_end=sym.end_lineno,
+            symbol_name=sym.qualname,
+            evidence_type="source_symbol_match",
+            source_ref="repo_index.json+ast",
+            is_critical=is_primary,
+            pad_lines=(excerpt_padding_lines if sym in anchor_syms else DEFAULT_HELPER_PADDING_LINES),
+        )
 
     symbol_tokens, domain_tokens = _extract_domain_tokens(
         original_title=raw_issue_title,
@@ -1150,7 +1274,12 @@ def build_generation_context(
             exact_bounds=True,
         )
 
-    # First admit type-linked attribute owners (e.g., Context.color) and monkeypatch sites (e.g., CliRunner.isolation)
+    # Admit queued source excerpts in canonical discovery order (Stage 1 -> 2 -> 4 -> 5),
+    # committed with critical-over-noncritical budget priority before test selection.
+    for sym in core_syms:
+        _emit_core_sym(sym, critical_only=True)
+        _emit_core_sym(sym, critical_only=False)
+
     for priority, sym, attr_name in attr_owner_targets[:4]:
         lines = facts.source_texts.get(sym.relative_path, [])
         assign_line = sym.lineno
@@ -1159,12 +1288,7 @@ def build_generation_context(
             if pat.search(lines[ln - 1]):
                 assign_line = ln
                 break
-        _add_focused_site(
-            sym,
-            assign_line,
-            "attribute_owner_reference",
-            is_critical=(priority == 0),
-        )
+        _add_focused_site(sym, assign_line, "attribute_owner_reference", is_critical=(priority == 0))
 
     seen_patch_syms: set[tuple[str, int]] = set()
     for _, lineno, ps in patch_candidates[:4]:
@@ -1186,6 +1310,8 @@ def build_generation_context(
             continue
         seen_caller_syms.add(edge.caller_key)
         _add_focused_site(caller_sym, lineno, "incoming_caller", is_critical=False)
+
+    _commit_prioritized_sources()
 
     # 6. Prioritized test ranking using token boundaries, stopwords, API/symbol references, and source affinity
     patch_stems = {

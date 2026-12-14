@@ -506,7 +506,7 @@ def validate_generated_draft(
             combined_clause_text = " ".join(
                 tok
                 for cl in resolved_clauses
-                for tok in (cl.statement, *cl.authorized_scope)
+                for tok in (cl.statement, *cl.authorized_scope, *cl.behavioral_dimensions)
             ).lower()
             claim_tokens = {
                 tok.lower()
@@ -515,7 +515,10 @@ def validate_generated_draft(
             unapproved_locs = sorted(
                 loc
                 for loc in (claim_tokens & internal_location_idents)
-                if not re.search(rf"(?<![A-Za-z0-9_.]){re.escape(loc)}(?![A-Za-z0-9_.])", combined_clause_text)
+                if not re.search(
+                    rf"(?<![A-Za-z0-9_.]){re.escape(loc)}(?![A-Za-z0-9_])(?!\.[A-Za-z_])",
+                    combined_clause_text,
+                )
             )
             has_non_prescription_guard = bool(_NON_PRESCRIPTION_RE.search(combined_clause_text))
             if unapproved_locs:

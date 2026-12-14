@@ -424,3 +424,156 @@ def test_prompt_injection_and_patch_leak_rejected(tmp_path: Path) -> None:
     r_leak = _run_with_payload(env, p_leak)
     assert r_leak.task_spec.generation_status == "rejected"
     assert r_leak.validation_report.scope_valid is False
+
+
+def test_validator_sentence_punctuation_boundary_and_unauthorized_preservation(tmp_path: Path) -> None:
+    from repoforge.generate.models import build_human_design_decisions_file
+    from repoforge.generate.engine import prepare_generation_context
+
+    env = _setup_synth_pipeline(tmp_path)
+    hd_path = env["art"] / "decisions_v12.json"
+    hd_file = build_human_design_decisions_file(
+        candidate_id="cand-acme-synthcli-42",
+        baseline_head_sha=env["head"],
+        schema_version="1.2.0",
+        decisions=[
+            HumanDesignDecision(
+                decision_id="HD-001",
+                clause_id="CL-SYNTH-42-001",
+                statement="Respect SYNTH_COLOR in write_line.",
+                decision_category="behavioral",
+                authorized_scope=["Keep changes limited to write_line."],
+                behavioral_dimensions=["scope", "color"],
+                required_verification_method="unit_test",
+                specification_revision="1",
+            )
+        ],
+    )
+    hd_path.write_text(hd_file.model_dump_json(indent=2), encoding="utf-8")
+
+    _, _, verified, context = prepare_generation_context(
+        env["repo"],
+        expected_head=env["head"],
+        candidate_id="cand-acme-synthcli-42",
+        repo_index_path=env["idx_path"],
+        snapshot_paths=[env["snap_path"]],
+        eligible_path=env["eligible"],
+        novelty_path=env["novelty"],
+        feasibility_path=env["feasibility"],
+        impact_path=env["impact"],
+        human_decisions_path=hd_path,
+    )
+
+    ok_payload = _valid_draft_payload(req_kind="human_approved_decision", human_decision_id="HD-001")
+    ok_payload["functional_requirements"][0]["source_issue_excerpt"] = None
+    ok_payload["proposed_design_decisions"] = [
+        {
+            "decision_id": "HD-001",
+            "statement": "Respect SYNTH_COLOR in write_line and limit scope cleanly.",
+            "rationale": "Authorized behavior bounded cleanly to write_line.",
+            "source_kind": "human_approved_decision",
+            "approved_by_human": True,
+            "human_decision_id": "HD-001",
+            "human_decision_ids": ["HD-001"],
+            "affected_requirements": ["REQ-1"],
+        }
+    ]
+    _, val_ok = validate_generated_draft(
+        ok_payload,
+        verified=verified,
+        context=context,
+        task_id=context.task_id,
+        generation_id="punctok00001",
+    )
+    assert val_ok.semantic_support_warnings == []
+
+    # Unauthorized identifier must still raise semantic uncertainty even when other terms have trailing periods
+    bad_payload = json.loads(json.dumps(ok_payload))
+    bad_payload["proposed_design_decisions"][0]["statement"] = "Modify is_tty_active as approved."
+    _, val_bad = validate_generated_draft(
+        bad_payload,
+        verified=verified,
+        context=context,
+        task_id=context.task_id,
+        generation_id="punctbad0001",
+    )
+    assert any("is_tty_active" in w for w in val_bad.semantic_support_warnings)
+
+
+def test_context_builder_prioritizes_critical_evidence_over_noncritical_helpers(tmp_path: Path) -> None:
+    from repoforge.generate.engine import prepare_generation_context
+
+    # Add a type-linked critical attribute owner class AND a noncritical helper callee so tight budget tests ordering
+    env = _setup_synth_pipeline(tmp_path)
+    (env["repo"] / "src" / "synthcli" / "term.py").write_text(
+        '''class ConfigState:
+    def __init__(self, color: bool | None = None) -> None:
+        self.color = color
+
+
+def helper_noise_a(msg: str) -> str:
+    """Padding noncritical helper A."""
+    return msg.strip()
+
+
+def helper_noise_b(msg: str) -> str:
+    """Padding noncritical helper B."""
+    return msg.upper()
+
+
+def is_tty_active() -> bool:
+    return False
+
+
+def write_line(msg: str, color: bool | None = None, state: ConfigState | None = None) -> str:
+    """Render message cleanly using explicit color override or TTY auto-detect."""
+    if state is not None and state.color is not None:
+        return helper_noise_a(msg)
+    return helper_noise_b(msg) if color is False else msg
+''',
+        encoding="utf-8",
+    )
+    _git(env["repo"], "add", "-A")
+    _git(env["repo"], "commit", "-m", "add critical attribute owner and helpers")
+    new_head = _git(env["repo"], "rev-parse", "HEAD")
+
+    idx = analyze_repository(env["repo"], expected_head=new_head)
+    write_repo_index_json(idx, env["idx_path"])
+    snap_dict = json.loads(env["snap_path"].read_text(encoding="utf-8"))
+    snap_dict["baseline_head_sha"] = new_head
+    env["snap_path"].write_text(json.dumps(snap_dict, indent=2), encoding="utf-8")
+    disc = discover_demand(env["repo"], expected_head=new_head, from_snapshot=env["snap_path"], repo_index=idx)
+    env["cand_path"].write_text(disc.candidate_manifest.model_dump_json(indent=2), encoding="utf-8")
+    ar = run_assessment(
+        env["repo"],
+        expected_head=new_head,
+        repo_index_path=env["idx_path"],
+        snapshot_paths=[env["snap_path"]],
+        candidate_manifest_paths=[env["cand_path"]],
+    )
+    write_assessment_json_manifests(
+        ar,
+        novelty_out=env["novelty"],
+        feasibility_out=env["feasibility"],
+        impact_out=env["impact"],
+        eligible_out=env["eligible"],
+        review_out=env["assess_review"],
+        excluded_out=env["art"] / "assess_excluded.json",
+    )
+
+    _, _, _, tight_ctx = prepare_generation_context(
+        env["repo"],
+        expected_head=new_head,
+        candidate_id="cand-acme-synthcli-42",
+        repo_index_path=env["idx_path"],
+        snapshot_paths=[env["snap_path"]],
+        eligible_path=env["eligible"],
+        novelty_path=env["novelty"],
+        feasibility_path=env["feasibility"],
+        impact_path=env["impact"],
+        max_chars=1500,
+    )
+    # Critical ConfigState (attribute_owner_reference) must not be evicted before noncritical helpers
+    assert any(ev.symbol_name == "ConfigState" for ev in tight_ctx.evidence_items)
+    assert not any(t.is_critical for t in tight_ctx.truncated_items)
+    assert tight_ctx.has_critical_omissions is False

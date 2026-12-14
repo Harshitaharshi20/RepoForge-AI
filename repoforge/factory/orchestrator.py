@@ -69,6 +69,7 @@ from repoforge.generate.providers import DEFAULT_MAX_OUTPUT_TOKENS
 from repoforge.generate.providers import DEFAULT_MAX_RETRIES
 from repoforge.generate.providers import DEFAULT_TIMEOUT_SECONDS
 from repoforge.generate.providers import ReplayProvider
+from repoforge.generate.repair import load_and_verify_source_package
 from repoforge.generate.reporter import validate_task_package_paths
 from repoforge.generate.reporter import write_task_package_staged
 from repoforge.harbor_packaging import package_task
@@ -109,6 +110,8 @@ class FactoryConfig(BaseModel):
     include_review_required: bool = False
     design_decisions_by_issue: dict[int, Path] = Field(default_factory=dict)
     default_design_decisions_path: Path | None = None
+    spec_packages_by_issue: dict[int, Path] = Field(default_factory=dict)
+    default_spec_package_dir: Path | None = None
     verification_plans_by_issue: dict[int, Path] = Field(default_factory=dict)
     default_verification_plan_path: Path | None = None
     fixtures_dir: Path | None = None
@@ -312,6 +315,9 @@ def run_factory(
     if config.default_design_decisions_path is not None:
         protected_inputs.append(config.default_design_decisions_path)
     protected_inputs.extend(config.design_decisions_by_issue.values())
+    if config.default_spec_package_dir is not None:
+        protected_inputs.append(config.default_spec_package_dir)
+    protected_inputs.extend(config.spec_packages_by_issue.values())
     if config.default_verification_plan_path is not None:
         protected_inputs.append(config.default_verification_plan_path)
     protected_inputs.extend(config.verification_plans_by_issue.values())
@@ -742,7 +748,34 @@ def run_factory(
 
         # Stage 5: Specification Generation
         spec_dir_resolved: Path | None = None
-        if resumed and task.specification_dir:
+        supplied_spec_dir = (
+            config.spec_packages_by_issue.get(task.issue_number)
+            or config.default_spec_package_dir
+        )
+        if supplied_spec_dir is not None:
+            try:
+                load_and_verify_source_package(supplied_spec_dir, workspace_root=ws_root)
+                if not is_compatible_spec_package(
+                    supplied_spec_dir,
+                    candidate_id=task.candidate_id,
+                    baseline_head_sha=baseline_sha,
+                    expected_contract_fp=contract_fp,
+                ):
+                    raise RepoForgeError(
+                        f"Supplied specification package '{supplied_spec_dir}' failed candidate/baseline/contract compatibility verification."
+                    )
+                spec_dir_resolved = supplied_spec_dir.resolve()
+            except RepoForgeError as exc:
+                task.state = "failed"
+                task.rejection_reasons.append(f"specification_generation: {exc}")
+                task.stages["specification_generation"] = StageResult(
+                    stage_name="specification_generation",
+                    status="failed",
+                    detail=str(exc),
+                )
+                persist_checkpoint()
+                continue
+        elif resumed and task.specification_dir:
             cand_spec_dir = ws_root / task.specification_dir
             if is_compatible_spec_package(
                 cand_spec_dir,
@@ -903,6 +936,7 @@ def run_factory(
             persist_checkpoint()
             continue
 
+        task.blockers = [b for b in task.blockers if "specification routed to review_required" not in b]
         task.stages["specification_generation"] = StageResult(
             stage_name="specification_generation",
             status="passed",
