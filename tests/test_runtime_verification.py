@@ -52,6 +52,21 @@ def test_reference_constructor_flag_requires_exact_scope(tmp_path, kwargs):
     assert "+        hidden: bool = False," in patch
     assert path.read_text(encoding="utf-8").startswith(source.split("class Parameter:")[0])
 
+    true_edit = ReferenceEdit(
+        path="module.py", function="Parameter.__init__",
+        keyword_only_flag="show_range", keyword_only_flag_default=True,
+        before="        self.value = value\n",
+        after="        self.value = value\n        self.show_range = show_range\n",
+    )
+    with pytest.raises(RepoForgeError, match="approved constructor scope"):
+        apply_reference(tmp_path, [true_edit], scope, authorized_flag_scopes={
+            "module.py::Parameter.__init__ accepts keyword-only show_range: bool = False.",
+        })
+    true_patch = apply_reference(tmp_path, [true_edit], scope, authorized_flag_scopes={
+        "module.py::Parameter.__init__ accepts keyword-only show_range: bool = True.",
+    })
+    assert "+        show_range: bool = True," in true_patch
+
 
 def test_independent_patch_rejects_extras_and_hash_mismatch():
     files = {"tests/test_generated.py": b"def test_example():\n    assert True\n"}

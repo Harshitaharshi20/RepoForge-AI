@@ -1,0 +1,21 @@
+{
+  "authored_by": "RepoForge offline reference author",
+  "method": "offline_authored_replacement",
+  "independent_agent_separation": false,
+  "edits": [
+    {
+      "path": "src/click/core.py",
+      "function": "Option.__init__",
+      "keyword_only_flag": "show_range",
+      "keyword_only_flag_default": true,
+      "before": "        self.show_envvar = show_envvar\n",
+      "after": "        self.show_envvar = show_envvar\n        self.show_range = show_range\n"
+    },
+    {
+      "path": "src/click/core.py",
+      "function": "Option.get_help_extra",
+      "before": "        if (\n            isinstance(self.type, types._NumberRangeBase)\n",
+      "after": "        if (\n            self.show_range\n            and isinstance(self.type, types._NumberRangeBase)\n"
+    }
+  ]
+}

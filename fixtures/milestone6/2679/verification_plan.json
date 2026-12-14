@@ -1,0 +1,17 @@
+{
+  "reviewed_reference_sha256": "0d8ee636ada50735d8f01d8706da4c4de2b551f3413879e4adf45617ac62ea5a",
+  "reviewed_by": "RepoForge offline constraint review",
+  "review": "CVP-001. Only Option.__init__ (keyword-only show_range: bool = True) and Option.get_help_extra are modified. Numeric validation, _describe_range(), default help output, other metadata, and to_info_dict() remain untouched.",
+  "mutations": [
+    {
+      "id": "ignore_show_range",
+      "expected_test": "test_hides_range_for_intrange_and_floatrange",
+      "edit": {
+        "path": "src/click/core.py",
+        "function": "Option.get_help_extra",
+        "before": "        if (\n            self.show_range\n            and isinstance(self.type, types._NumberRangeBase)\n",
+        "after": "        if (\n            isinstance(self.type, types._NumberRangeBase)\n"
+      }
+    }
+  ]
+}

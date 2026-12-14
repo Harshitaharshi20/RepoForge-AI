@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.2.0",
+  "candidate_id": "cand-pallets-click-2679",
+  "baseline_head_sha": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "specification_revision": "1",
+  "decisions": [
+    {
+      "decision_id": "HD-001",
+      "clause_id": "CL-CLICK-2679-001",
+      "statement": "Add opt-in show_range=True to Option and hide numeric range descriptions from generated help when show_range=False for IntRange and FloatRange.",
+      "decision_category": "behavioral",
+      "authorized_scope": [
+        "Add opt-in show_range=True to Option and hide numeric range descriptions from generated help when show_range=False for IntRange and FloatRange.",
+        "src/click/core.py::Option.__init__ accepts keyword-only show_range: bool = True."
+      ],
+      "behavioral_dimensions": [
+        "observable_behavior",
+        "help_output",
+        "show_range"
+      ],
+      "required_verification_method": "unit_test",
+      "specification_revision": "1",
+      "applies_to_requirement_ids": [],
+      "applies_to_question_ids": [],
+      "applies_to_assumption_topics": [],
+      "rationale": "Approved Milestone 6 Phase A replacement benchmark contract for preserved Click issue #2679.",
+      "approved_by": "RepoForge AI project owner, explicit Milestone 6 Phase A approval"
+    },
+    {
+      "decision_id": "HD-002",
+      "clause_id": "CL-CLICK-2679-002",
+      "statement": "Preserve existing default help output, numeric validation and errors, other help metadata, introspection dictionaries, and existing callers.",
+      "decision_category": "behavioral",
+      "authorized_scope": [
+        "Preserve existing default help output, numeric validation and errors, other help metadata, introspection dictionaries, and existing callers."
+      ],
+      "behavioral_dimensions": [
+        "compatibility",
+        "validation",
+        "introspection",
+        "help_metadata"
+      ],
+      "required_verification_method": "unit_test",
+      "specification_revision": "1",
+      "applies_to_requirement_ids": [],
+      "applies_to_question_ids": [],
+      "applies_to_assumption_topics": [],
+      "rationale": "Approved Milestone 6 Phase A replacement benchmark contract for preserved Click issue #2679.",
+      "approved_by": "RepoForge AI project owner, explicit Milestone 6 Phase A approval"
+    },
+    {
+      "decision_id": "HD-003",
+      "clause_id": "CL-CLICK-2679-003",
+      "statement": "Keep changes scoped to the approved Option constructor and help-extra formatting. Preserve dependencies, existing tests, and the pinned original repository.",
+      "decision_category": "scope_guard",
+      "authorized_scope": [
+        "Keep changes scoped to the approved Option constructor and help-extra formatting. Preserve dependencies, existing tests, and the pinned original repository."
+      ],
+      "behavioral_dimensions": [
+        "scope",
+        "no_new_deps",
+        "no_unrelated_changes"
+      ],
+      "required_verification_method": "static_check",
+      "specification_revision": "1",
+      "applies_to_requirement_ids": [],
+      "applies_to_question_ids": [],
+      "applies_to_assumption_topics": [],
+      "rationale": "Approved Milestone 6 Phase A scope guard for preserved Click issue #2679.",
+      "approved_by": "RepoForge AI project owner, explicit Milestone 6 Phase A approval"
+    }
+  ],
+  "decision_set_fingerprint": "9efc340419189b0e572a25d864dbd3e76183063c0ec95dc7ff5d12ea3ab8afe5"
+}

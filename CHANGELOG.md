@@ -4,7 +4,12 @@ All notable changes to RepoForge AI are documented in this file.
 
 ## [Unreleased]
 
-### Hackathon MVP Milestone 6
+### Hackathon MVP Milestone 6 — Phase A Complete (`5` Direct Docker Verified Tasks)
+
+- Extended `repoforge.reference.ReferenceEdit` with optional `keyword_only_flag_default: bool = False` under exact `bool = True.` / `bool = False.` contract scope verification (`tests/test_runtime_verification.py`).
+- Recovered `#2683` (`6efd2a02fe0c`), `#1428` (`3b59494ba4ff`), and `#3788` (`6ead3e219535`), replaced regression-conflicting `#2992` (`911995e6ffa0`, preserved untouched as `REGRESSION_CONFLICT` on `tests/test_info_dict.py`) with project-owner-approved `#2679` (`9766787f597f`, `Option(show_range=True)`), exported all Harbor bundles, and verified `#2683`, `#1428`, `#3788`, and `#2679` as `DIRECT_DOCKER_VERIFIED` alongside `#3022`.
+
+### Hackathon MVP Milestone 6 (checkpoint `9bb0348`)
 
 - Added class-qualified reference edits and contract-scoped keyword-only constructor flags.
 - Approved offline benchmark specifications for Click #2683, #1428, #3788, and #2992 using the preserved snapshots and existing generation gate.

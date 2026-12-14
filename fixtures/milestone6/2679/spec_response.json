@@ -1,0 +1,151 @@
+{
+  "task_title": "Hide numeric range help descriptions with opt-in Option show_range",
+  "problem_statement": "Add an opt-in show_range=True option parameter so callers can hide numeric range descriptions for IntRange and FloatRange in generated help while preserving default help output, validation, errors, metadata, and introspection dictionaries.",
+  "functional_requirements": [
+    {
+      "req_id": "REQ-001",
+      "title": "Add opt-in show_range=True to Option and hide range descriptions when False",
+      "description": "Add opt-in show_range=True to Option and hide numeric range descriptions from generated help when show_range=False for IntRange and FloatRange.",
+      "source_kind": "human_approved_decision",
+      "human_decision_ids": [
+        "HD-001"
+      ],
+      "source_evidence_ids": [
+        "EV-4",
+        "EV-3",
+        "EV-6"
+      ]
+    },
+    {
+      "req_id": "REQ-002",
+      "title": "Preserve defaults, validation, metadata, introspection, and existing callers",
+      "description": "Preserve existing default help output, numeric validation and errors, other help metadata, introspection dictionaries, and existing callers.",
+      "source_kind": "human_approved_decision",
+      "human_decision_ids": [
+        "HD-002"
+      ],
+      "source_evidence_ids": [
+        "EV-4",
+        "EV-3"
+      ]
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "ac_id": "AC-001",
+      "requirement_ids": [
+        "REQ-001"
+      ],
+      "criterion": "Option accepts keyword-only show_range=True and show_range=False omits numeric range help metadata for IntRange and FloatRange.",
+      "verification_type": "unit_test",
+      "observable_outcome": "get_help_extra and --help output omit the range description when show_range=False for both IntRange and FloatRange options.",
+      "evidence_ids": [
+        "EV-4",
+        "EV-3",
+        "EV-6"
+      ]
+    },
+    {
+      "ac_id": "AC-002",
+      "requirement_ids": [
+        "REQ-002"
+      ],
+      "criterion": "Default help output, validation errors, other help metadata, to_info_dict() outputs, and existing Option callers remain unchanged.",
+      "verification_type": "unit_test",
+      "observable_outcome": "Default IntRange/FloatRange help still shows range, out-of-range values still raise BadParameter with the range message, default/envvar/required remain visible, and Option/ParamType to_info_dict() keys remain unchanged.",
+      "evidence_ids": [
+        "EV-4",
+        "EV-3"
+      ]
+    }
+  ],
+  "relevant_files_and_symbols": [
+    {
+      "file_path": "src/click/core.py",
+      "symbol_name": "Option.__init__",
+      "line_start": 2983,
+      "line_end": 3058,
+      "role": "Add keyword-only show_range: bool = True parameter to Option",
+      "evidence_id": "EV-4"
+    },
+    {
+      "file_path": "src/click/core.py",
+      "symbol_name": "Option.get_help_extra",
+      "line_start": 3423,
+      "line_end": 3504,
+      "role": "Check self.show_range before emitting range help metadata",
+      "evidence_id": "EV-3"
+    },
+    {
+      "file_path": "src/click/types.py",
+      "symbol_name": "_NumberRangeBase",
+      "line_start": 632,
+      "line_end": 733,
+      "role": "Shared base class for IntRange and FloatRange whose range descriptions remain active for validation and repr",
+      "evidence_id": "EV-6"
+    }
+  ],
+  "test_scenarios": [
+    {
+      "scenario_id": "TS-001",
+      "title": "Option show_range=False hides IntRange and FloatRange help ranges",
+      "requirement_ids": [
+        "REQ-001"
+      ],
+      "acceptance_criterion_ids": [
+        "AC-001"
+      ],
+      "scenario_kind": "feature",
+      "setup_summary": "Define commands/options using IntRange (including bounded count) and FloatRange with show_range=False.",
+      "expected_behavior": "Generated help and get_help_extra omit the numeric range entry while honoring IntRange/FloatRange sharing.",
+      "verification_method": "unit_test"
+    },
+    {
+      "scenario_id": "TS-002",
+      "title": "Preserve defaults, numeric validation, other metadata, introspection, and existing callers",
+      "requirement_ids": [
+        "REQ-002"
+      ],
+      "acceptance_criterion_ids": [
+        "AC-002"
+      ],
+      "scenario_kind": "compatibility",
+      "setup_summary": "Compare default Option behavior, invalid-range BadParameter errors, default/envvar/required help metadata, to_info_dict() output, and positional callers.",
+      "expected_behavior": "Default range help, numeric validation/clamping, remaining help metadata, introspection dictionaries, and positional callers behave identically.",
+      "verification_method": "unit_test"
+    }
+  ],
+  "non_goals": [
+    "Changes outside Option constructor signature/attribute storage and Option.get_help_extra range display gating."
+  ],
+  "approved_constraint_bindings": [
+    {
+      "constraint_id": "CONS-001",
+      "category": "scope_guard",
+      "statement": "Keep changes scoped to the approved Option constructor and help-extra formatting. Preserve dependencies, existing tests, and the pinned original repository.",
+      "clause_ids": [
+        "CL-CLICK-2679-003"
+      ],
+      "verification_method": "static_check"
+    }
+  ],
+  "constraint_verification_plans": [
+    {
+      "plan_id": "CVP-001",
+      "constraint_ids": [
+        "CONS-001"
+      ],
+      "clause_ids": [
+        "CL-CLICK-2679-003"
+      ],
+      "verification_method": "static_check",
+      "inspection_target": "Reference diff and original tracked-file hashes.",
+      "pass_condition": "Keep changes scoped to the approved Option constructor and help-extra formatting. Preserve dependencies, existing tests, and the pinned original repository."
+    }
+  ],
+  "evidence_ids_used": [
+    "EV-3",
+    "EV-4",
+    "EV-6"
+  ]
+}

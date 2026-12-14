@@ -1,0 +1,17 @@
+{
+  "authored_by": "Codex offline authored fixture",
+  "files": [
+    {
+      "path": "tests/test_repoforge_2679.py",
+      "source": "import inspect\n\nimport click\nfrom click.testing import CliRunner\n\n\ndef test_hides_range_for_intrange_and_floatrange(monkeypatch):\n    assert \"show_range\" in inspect.signature(click.Option).parameters\n    assert inspect.signature(click.Option).parameters[\"show_range\"].default is True\n\n    @click.command()\n    @click.option(\n        \"-v\",\n        \"--verbose\",\n        \"log_level\",\n        type=click.IntRange(0, 3, clamp=True),\n        count=True,\n        show_range=False,\n        show_envvar=True,\n        envvar=\"APP_VERBOSE\",\n        help=\"Increase verbosity.\",\n    )\n    @click.option(\n        \"--rate\",\n        type=click.FloatRange(0.5, 1.5),\n        default=1.0,\n        show_default=True,\n        show_range=False,\n        required=True,\n        help=\"Sampling rate.\",\n    )\n    def cli(log_level, rate):\n        click.echo(f\"{log_level}:{rate}\")\n\n    monkeypatch.setenv(\"APP_VERBOSE\", \"2\")\n    result = CliRunner().invoke(cli, [\"--help\"])\n    assert result.exit_code == 0\n    assert \"0<=x<=3\" not in result.output\n    assert \"0.5<=x<=1.5\" not in result.output\n    assert \"env var: APP_VERBOSE\" in result.output\n    assert \"default: 1.0\" in result.output\n    assert \"required\" in result.output\n\n\ndef test_default_help_validation_introspection_and_callers():\n    assert \"show_range\" in inspect.signature(click.Option).parameters\n\n    @click.command()\n    @click.option(\"--num\", type=click.IntRange(1, 5), default=2, show_default=True)\n    @click.option(\"--ratio\", type=click.FloatRange(0.25, 0.75), show_range=False)\n    def cli(num, ratio):\n        click.echo(f\"{num}:{ratio}\")\n\n    runner = CliRunner()\n    help_res = runner.invoke(cli, [\"--help\"])\n    assert help_res.exit_code == 0\n    assert \"1<=x<=5\" in help_res.output\n\n    bad_int = runner.invoke(cli, [\"--num\", \"9\"])\n    assert bad_int.exit_code != 0\n    assert \"1<=x<=5\" in bad_int.output\n\n    bad_float = runner.invoke(cli, [\"--ratio\", \"2.0\"])\n    assert bad_float.exit_code != 0\n    assert \"0.25<=x<=0.75\" in bad_float.output\n\n    opt_hidden = click.Option([\"--num\"], type=click.IntRange(1, 5), show_range=False)\n    opt_default = click.Option([\"--num\"], type=click.IntRange(1, 5))\n    assert opt_hidden.to_info_dict() == opt_default.to_info_dict()\n    assert \"show_range\" not in opt_hidden.to_info_dict()\n    assert \"show_range\" not in opt_hidden.type.to_info_dict()\n    ctx = click.Context(cli)\n    assert \"range\" not in opt_hidden.get_help_extra(ctx)\n    assert opt_default.get_help_extra(ctx)[\"range\"] == \"1<=x<=5\"\n",
+      "scenarios_by_test": {
+        "test_hides_range_for_intrange_and_floatrange": [
+          "TS-001"
+        ],
+        "test_default_help_validation_introspection_and_callers": [
+          "TS-002"
+        ]
+      }
+    }
+  ]
+}

@@ -22,6 +22,7 @@ class ReferenceEdit(BaseModel):
     before: str = Field(min_length=1)
     after: str = Field(min_length=1)
     keyword_only_flag: str | None = Field(default=None, pattern=r"^[A-Za-z_][A-Za-z_0-9]*$")
+    keyword_only_flag_default: bool = False
 
 
 class ReferenceInput(BaseModel):
@@ -56,7 +57,13 @@ def _imports(tree):
     )
 
 
-def replace_function_body(source: str, edit: ReferenceEdit, *, allowed_flag: str | None = None) -> str:
+def replace_function_body(
+    source: str,
+    edit: ReferenceEdit,
+    *,
+    allowed_flag: str | None = None,
+    allowed_flag_default: bool = False,
+) -> str:
     """Check a unique body edit and allow only an authorized constructor flag."""
     tree = ast.parse(source)
     function = _function(tree, edit.function)
@@ -74,7 +81,11 @@ def replace_function_body(source: str, edit: ReferenceEdit, *, allowed_flag: str
     changed = "".join(lines[:start]) + body.replace(edit.before, edit.after) + "".join(lines[end:])
     flag = edit.keyword_only_flag
     if flag is not None:
-        if flag != allowed_flag or not edit.function.endswith(".__init__"):
+        if (
+            flag != allowed_flag
+            or edit.keyword_only_flag_default != allowed_flag_default
+            or not edit.function.endswith(".__init__")
+        ):
             raise RepoForgeError("Reference flag is outside the approved constructor scope.")
         args = function.args
         if args.kwarg is not None:
@@ -85,8 +96,9 @@ def replace_function_body(source: str, edit: ReferenceEdit, *, allowed_flag: str
             raise RepoForgeError("Reference constructor flag requires a multiline signature.")
         indent = " " * (function.col_offset + 4)
         separator = f"{indent}*,\n" if not args.kwonlyargs and args.vararg is None else ""
+        default_literal = "True" if allowed_flag_default else "False"
         changed_lines = changed.splitlines(keepends=True)
-        changed_lines.insert(insertion, f"{separator}{indent}{flag}: bool = False,\n")
+        changed_lines.insert(insertion, f"{separator}{indent}{flag}: bool = {default_literal},\n")
         changed = "".join(changed_lines)
     if changed == source:
         raise RepoForgeError("Reference edit makes no change.")
@@ -99,7 +111,7 @@ def replace_function_body(source: str, edit: ReferenceEdit, *, allowed_flag: str
         raise RepoForgeError("Reference alters the function docstring.")
     if flag is not None:
         function.args.kwonlyargs.append(ast.arg(arg=flag, annotation=ast.Name(id="bool", ctx=ast.Load())))
-        function.args.kw_defaults.append(ast.Constant(value=False))
+        function.args.kw_defaults.append(ast.Constant(value=allowed_flag_default))
     function.body = [ast.Pass()]
     new_function.body = [ast.Pass()]
     if ast.dump(tree) != ast.dump(new_tree):
@@ -130,9 +142,13 @@ def apply_reference(
             if originals[edit.path].replace("\n", endings[edit.path]).encode("utf-8") != raw:
                 raise RepoForgeError(f"Reference source has mixed line endings: {edit.path}")
         source = changes.get(edit.path, originals[edit.path])
-        permission = f"{edit.path}::{edit.function} accepts keyword-only {edit.keyword_only_flag}: bool = False."
+        default_literal = "True" if edit.keyword_only_flag_default else "False"
+        permission = f"{edit.path}::{edit.function} accepts keyword-only {edit.keyword_only_flag}: bool = {default_literal}."
         changes[edit.path] = replace_function_body(
-            source, edit, allowed_flag=edit.keyword_only_flag if permission in authorized_flag_scopes else None,
+            source,
+            edit,
+            allowed_flag=edit.keyword_only_flag if permission in authorized_flag_scopes else None,
+            allowed_flag_default=edit.keyword_only_flag_default,
         )
 
     sections = []
